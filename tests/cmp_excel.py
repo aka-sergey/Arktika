@@ -1,7 +1,9 @@
 import json, subprocess, openpyxl, sys
 RC='/root/.claude/skills/synced/d4ac9bcb-4e39-473c-9f82-5e1e4cd87aac_83fa28bc-4616-4035-ae22-0b3f647b3703/xlsx/scripts/recalc.py'
 reg=json.load(open('x_reg.json'))
+only=set(sys.argv[1:])
 for n,o in reg.items():
+    if only and n not in only: continue
     out=json.loads(subprocess.run(['python3',RC,f'x_{n}.xlsx','120'],capture_output=True,text=True).stdout)
     w=openpyxl.load_workbook(f'x_{n}.xlsx',data_only=True)['Кейс']
     worst=('',0)

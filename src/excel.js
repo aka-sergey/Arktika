@@ -78,6 +78,9 @@
     ['С месяца №', 'План, литров в месяц'].forEach((t, k) => put(wsP, L(k + 1) + 4, t, { kind: 'head' }));
     const plan = s.plan.slice().sort((a, b) => a.month - b.month), q0 = 5, q1 = q0 + plan.length + SP - 1;
     for (let r = q0; r <= q1; r++) { const e = plan[r - q0]; put(wsP, 'A' + r, e ? e.month : null, { kind: 'input', fmt: 'int' }); put(wsP, 'B' + r, e ? e.liters : null, { kind: 'input', fmt: 'int' }); }
+    const MX = S.mixOn(p), plan2 = MX ? (s.plan2 || []).slice().sort((a, b) => a.month - b.month) : [], q2 = q0 + plan2.length + SP - 1; // две тары: план ПЭТ — в столбцах D:E того же листа
+    if (MX) { put(wsP, 'D3', 'ПЭТ: продаётся с месяца, указанного на листе «Кейс»; уровни раньше него не действуют, разгона нет', { kind: 'note' }); ['ПЭТ: с месяца №', 'ПЭТ: план, литров в месяц'].forEach((x, k) => put(wsP, L(k + 4) + 4, x, { kind: 'head' }));
+      for (let r = q0; r <= q2; r++) { const e = plan2[r - q0]; put(wsP, 'D' + r, e ? e.month : null, { kind: 'input', fmt: 'int' }); put(wsP, 'E' + r, e ? e.liters : null, { kind: 'input', fmt: 'int' }); } wsP.getColumn(4).width = 18; wsP.getColumn(5).width = 28; }
     wsP.getColumn(1).width = 16; wsP.getColumn(2).width = 26;
 
     /* ---------- главный лист ---------- */
@@ -122,6 +125,17 @@
         param('pkg' + t, 'Бутылка ' + NM[k] + ' л: вес груза на паллете', 'кг', `=${P['bpp' + t]}*(${VOL[k]}+${P['aw' + t]}/1000)`, 'int', 'Вода и бутылки, без поддона', true);
         param('m' + t, 'ИТОГО материалы на бутылку ' + NM[k] + ' л', '₽', `=${P['bt' + t]}+${P.cap_act}+${P.label}+${P.chz}+${P.pack}+IF(${pk}>0,${P.tray}/${pk},0)`, 'dec1', 'Бутылка или преформа + крышка + этикетка + код «Честного знака» + плёнка + лоток', true); });
     }
+    if (MX) { r++; band(ws, r, 'Вторая тара — ПЭТ рядом со стеклом: бутылок на литр, паллеты и материалы на бутылку, считается', 2, 14); r++;
+      const NM = S.FMT.map(f => f[2].replace(' л', '')), VOL = S.FMT.map(f => f[1]);
+      param('bpl2', 'ПЭТ: бутылок на литр воды', 'шт/л', '=' + S.FMT.map(f => `${P['psh' + f[0]]}/${f[1]}`).join('+'), 'dec3', 'По долям ПЭТ', true);
+      param('pf_avg2', 'ПЭТ: преформа, средняя цена по долям бутылок ПЭТ', '₽/шт', `=IF(${P.bpl2}=0,0,(${S.FMT.map(f => `${P['psh' + f[0]]}/${f[1]}*${P['pf' + f[0]]}`).join('+')})/${P.bpl2})`, 'dec2', 'По этой цене закупаются преформы', true);
+      S.FMT.map(f => f[0]).forEach((t, k) => { const d = P['d' + t], pk = P['pk' + t];
+        param('xpc' + t, 'ПЭТ ' + NM[k] + ' л: бутылок в ряду упаковки', 'шт', `=IF(${pk}=6,3,IF(${pk}=8,4,IF(${pk}=12,4,IF(${pk}=20,5,IF(${pk}=24,6,4)))))`, 'int', 'Считается', true);
+        const a = `(${P['xpc' + t]}*${d})`, b = `(${pk}/${P['xpc' + t]}*${d})`;
+        param('xlay' + t, 'ПЭТ ' + NM[k] + ' л: бутылок в одном слое паллеты', 'шт', `=IF(OR(${d}<=0,${pk}<=0),0,MAX(INT(1200/${a})*INT(${P.pal_w}/${b}),INT(1200/${b})*INT(${P.pal_w}/${a}))*${pk})`, 'int', '', true);
+        param('xbpp' + t, 'ПЭТ ' + NM[k] + ' л: бутылок на паллете', 'шт', `=IF(OR(${P['xlay' + t]}=0,${P['h' + t]}<=0),0,${P['xlay' + t]}*MAX(0,MIN(INT(${P.pal_h}/${P['h' + t]}),INT(${P.pal_kg}/(${P['xlay' + t]}*(${VOL[k]}+${P['w' + t]}/1000))))))`, 'int', '', true);
+        param('xm' + t, 'ПЭТ ' + NM[k] + ' л: ИТОГО материалы на бутылку', '₽', `=${P['pf' + t]}+${P.cap_rub}+${P.label}+${P.chz}+${P.pack}+IF(${pk}>0,${P.tray}/${pk},0)`, 'dec1', 'Преформа + крышка + этикетка + код «Честного знака» + плёнка + лоток', true); });
+    }
     r++;
     band(ws, r, 'Запас материалов: партия, срок заказа, первый заказ', 2, 14); r++;
     s.mats.forEach(mt => {
@@ -132,7 +146,7 @@
     });
     r++;
     // ссылки на листы-списки
-    const RS = (c) => `${q('Персонал')}${c}`, V = c => `${q('Вложения')}$${c}$${c0}:$${c}$${c1}`, U = c => `${q('Установки')}$${c}$${u0}:$${c}$${u1}`, PL = c => `${q('Продажи')}$${c}$${q0}:$${c}$${q1}`;
+    const RS = (c) => `${q('Персонал')}${c}`, V = c => `${q('Вложения')}$${c}$${c0}:$${c}$${c1}`, U = c => `${q('Установки')}$${c}$${u0}:$${c}$${u1}`, PL = c => `${q('Продажи')}$${c}$${q0}:$${c}$${q1}`, PL2 = c => `${q('Продажи')}$${c}$${q0}:$${c}$${q2}`;
     
     band(ws, r, 'Расчёт по месяцам — любую белую ячейку можно перебить фактом', 2, C0 + N - 1); r++;
     const T0 = r;
@@ -156,6 +170,40 @@
     row('cap_l', 'Мощность по воде', 'л', (i, c) => `=(${X(c, 'startL')}+${X(c, 'newL')})*${P.k_use}*${P.days}`, 'int');
     row('plan_base', 'План продаж на полном ходу (лист «Продажи»)', 'л', (i, c) => `=IFERROR(INDEX(${PL('B')},MATCH(${M(c)},${PL('A')},1)),0)`, 'int', null, null);
     row('ramp', 'Разгон продаж × осторожность', '%', (i, c) => `=IF(${M(c)}<${P.start_m},0,IF(${M(c)}=${P.start_m},${P.ramp1}*${P.first_share},IF(${M(c)}=${P.start_m}+1,${P.ramp2},IF(${M(c)}=${P.start_m}+2,${P.ramp3},1))))*${P.caution}`, 'pct', null, null);
+    if (MX) { /* две тары: 1 — стекло, 2 — ПЭТ. Вода и линия общие: при нехватке обе тары урезаются в одной пропорции */
+      const fgN = `(1+${P.fg_days}/30)`, bw = c => `(${X(c, 'want1')}*${P.bpl}+${X(c, 'want2')}*${P.bpl2})*${X(c, 'kw')}`;
+      row('plan1_l', 'План продаж стекла', 'л', (i, c) => `=${X(c, 'plan_base')}*${X(c, 'ramp')}`, 'int');
+      row('plan2_base', 'План продаж ПЭТ на полном ходу (лист «Продажи»)', 'л', (i, c) => `=IFERROR(INDEX(${PL2('E')},MATCH(${M(c)},${PL2('D')},1)),0)`, 'int', null, null);
+      row('plan2_l', 'План продаж ПЭТ (с месяца ввода ПЭТ, без разгона)', 'л', (i, c) => `=IF(AND(${M(c)}>=${P.pet_m},${M(c)}>=${P.start_m}),${X(c, 'plan2_base')}*${P.caution},0)`, 'int');
+      row('plan_l', 'План продаж всего', 'л', (i, c) => `=${X(c, 'plan1_l')}+${X(c, 'plan2_l')}`, 'int');
+      R.fg1_l = r + 11; R.fg2_l = r + 12; // строки складов готовой воды — ниже, нужны для ссылки на прошлый месяц
+      row('want1', 'Нужно разлить стекла (план + целевой запас − склад)', 'л', (i, c, pc) => `=MAX(0,${X(c, 'plan1_l')}*${fgN}-${pc ? pc + R.fg1_l : 0})`, 'int');
+      row('want2', 'Нужно разлить ПЭТ (план + целевой запас − склад)', 'л', (i, c, pc) => `=MAX(0,${X(c, 'plan2_l')}*${fgN}-${pc ? pc + R.fg2_l : 0})`, 'int');
+      row('kw', 'На какую долю нужного хватает воды', '%', (i, c) => `=IF(${X(c, 'want1')}+${X(c, 'want2')}>0,MIN(${X(c, 'cap_l')},${X(c, 'want1')}+${X(c, 'want2')})/(${X(c, 'want1')}+${X(c, 'want2')}),0)`, 'pct', null, null);
+      row('line_util', 'Загрузка линии (больше 100 % — не успеваем)', '%', (i, c) => `=IF(${P.line_cap}=0,0,${bw(c)}/${P.line_cap})`, 'pct', null, 'MAX');
+      row('kl', 'Какую долю успевает разлить линия', '%', (i, c) => `=IF(${bw(c)}>${P.line_cap},${P.line_cap}/(${bw(c)}),1)`, 'pct', null, null);
+      row('prod1_l', 'Разлито воды в стекло', 'л', (i, c) => `=${X(c, 'want1')}*${X(c, 'kw')}*${X(c, 'kl')}`, 'int');
+      row('prod2_l', 'Разлито воды в ПЭТ', 'л', (i, c) => `=${X(c, 'want2')}*${X(c, 'kw')}*${X(c, 'kl')}`, 'int');
+      row('prod_l', 'Разлито воды всего', 'л', (i, c) => `=${X(c, 'prod1_l')}+${X(c, 'prod2_l')}`, 'int');
+      row('sold1_l', 'Продано воды в стекле', 'л', (i, c, pc) => `=MIN(${X(c, 'plan1_l')},${pc ? pc + R.fg1_l : 0}+${X(c, 'prod1_l')})`, 'int');
+      row('sold2_l', 'Продано воды в ПЭТ', 'л', (i, c, pc) => `=MIN(${X(c, 'plan2_l')},${pc ? pc + R.fg2_l : 0}+${X(c, 'prod2_l')})`, 'int');
+      row('sold_l', 'Продано воды всего', 'л', (i, c) => `=${X(c, 'sold1_l')}+${X(c, 'sold2_l')}`, 'int');
+      if (r !== R.fg1_l) throw new Error('Excel: строки складов двух тар сдвинулись');
+      row('fg1_l', 'Склад готовой воды в стекле на конец месяца', 'л', (i, c, pc) => `=${pc ? pc + R.fg1_l : 0}+${X(c, 'prod1_l')}-${X(c, 'sold1_l')}`, 'int', null, 'LAST');
+      row('fg2_l', 'Склад готовой воды в ПЭТ на конец месяца', 'л', (i, c, pc) => `=${pc ? pc + R.fg2_l : 0}+${X(c, 'prod2_l')}-${X(c, 'sold2_l')}`, 'int', null, 'LAST');
+      row('fg_l', 'Склад готовой воды всего на конец месяца', 'л', (i, c) => `=${X(c, 'fg1_l')}+${X(c, 'fg2_l')}`, 'int', null, 'LAST');
+      row('lost_l', 'Недопродано (план выше производства)', 'л', (i, c) => `=${X(c, 'plan_l')}-${X(c, 'sold_l')}`, 'int');
+      S.FMT.forEach(f => row('b' + f[0], 'Продано бутылок стекла ' + f[2], 'шт', (i, c) => `=${X(c, 'sold1_l')}*${P['sh' + f[0]]}/${f[1]}`, 'int'));
+      S.FMT.forEach(f => row('q' + f[0], 'Продано бутылок ПЭТ ' + f[2], 'шт', (i, c) => `=${X(c, 'sold2_l')}*${P['psh' + f[0]]}/${f[1]}`, 'int'));
+      row('bottles', 'Продано бутылок всего', 'шт', (i, c) => '=' + S.FMT.map(f => X(c, 'b' + f[0]) + '+' + X(c, 'q' + f[0])).join('+'), 'int', 'total');
+      row('use_pcs', 'Расход комплектов стекла (разлито бутылок + брак)', 'шт', (i, c) => `=${X(c, 'prod1_l')}*${P.bpl}/(1-${P.waste})`, 'int');
+      row('use2_pcs', 'Расход комплектов ПЭТ (разлито бутылок + брак)', 'шт', (i, c) => `=${X(c, 'prod2_l')}*${P.bpl2}/(1-${P.waste})`, 'int');
+      row('use_pet', 'Расход преформ и крышек ПЭТ', 'шт', (i, c) => `=${X(c, 'use2_pcs')}`, 'int');
+      row('use_gl', 'Расход стеклянных бутылок и крышек к ним', 'шт', (i, c) => `=${X(c, 'use_pcs')}`, 'int');
+      row('use_all', 'Расход этикеток: обе тары', 'шт', (i, c) => `=${X(c, 'use_pcs')}+${X(c, 'use2_pcs')}`, 'int');
+      const pp1 = (t, v) => `IF(${P['bpp' + t]}=0,0,${P['sh' + t]}/${v}/${P['bpp' + t]})`, pp2 = (t, v) => `IF(${P['xbpp' + t]}=0,0,${P['psh' + t]}/${v}/${P['xbpp' + t]})`;
+      row('pallets', 'Паллет под разлитую воду', 'шт', (i, c) => `=${X(c, 'prod1_l')}*(${S.FMT.map(f => pp1(f[0], f[1])).join('+')})+${X(c, 'prod2_l')}*(${S.FMT.map(f => pp2(f[0], f[1])).join('+')})`, 'dec1');
+    } else {
     row('plan_l', 'План продаж', 'л', (i, c) => `=${X(c, 'plan_base')}*${X(c, 'ramp')}`, 'int');
     R.fg_l = r + 4; // строка склада готовой воды — ниже, нужна для ссылки на прошлый месяц
     row('want', 'Нужно разлить (план + целевой запас − склад), не больше мощности', 'л', (i, c, pc) => `=MIN(${X(c, 'cap_l')},MAX(0,${X(c, 'plan_l')}*(1+${P.fg_days}/30)-${pc ? pc + R.fg_l : 0}))`, 'int');
@@ -174,9 +222,10 @@
     row('use_pet', 'Расход преформ и крышек ПЭТ (если тара — ПЭТ)', 'шт', (i, c) => `=IF(${P.glass}=1,0,${X(c, 'use_pcs')})`, 'int');
     row('use_gl', 'Расход стеклянных бутылок и крышек к ним (если тара — стекло)', 'шт', (i, c) => `=IF(${P.glass}=1,${X(c, 'use_pcs')},0)`, 'int');
     row('pallets', 'Паллет под разлитую воду', 'шт', (i, c) => `=${X(c, 'prod_l')}*(${S.FMT.map(f => pp(f[0], f[1])).join('+')})`, 'dec1');
+    }
     row('stretch_use', 'Расход стрейч-плёнки', 'кг', (i, c) => `=${X(c, 'pallets')}*${P.stretch_per}`, 'dec1');
     sub('Выручка и деньги от покупателей');
-    row('rev', 'Выручка с НДС', '₽', (i, c) => `=(${S.FMT.map(f => `${X(c, 'b' + f[0])}*${P['p' + f[0]]}`).join('+')})*${idp(c)}`, 'money', 'total');
+    row('rev', 'Выручка с НДС', '₽', (i, c) => `=(${S.FMT.map(f => `${X(c, 'b' + f[0])}*${P['p' + f[0]]}`).concat(MX ? S.FMT.map(f => `${X(c, 'q' + f[0])}*${P['pp' + f[0]]}`) : []).join('+')})*${idp(c)}`, 'money', 'total');
     row('receipts', 'Поступления денег', '₽', (i, c, pc) => `=${X(c, 'rev')}*(1-${P.defer})` + (pc ? `+${X(pc, 'rev')}*${P.defer}` : ''));
     row('rec_ytd', 'Поступления с начала года', '₽', (i, c, pc) => pc ? `=IF(${Y(c)}=${Y(pc)},${pc}${r},0)+${X(c, 'receipts')}` : `=${X(c, 'receipts')}`, 'money', null, null);
     row('osn', 'Общий режим налогов (1 — да): доход с начала года превысил лимит УСН', '0/1', (i, c, pc) => pc ? `=IF(OR(${pc}${r}=1,${X(c, 'rec_ytd')}>${P.usn_lim}),1,0)` : `=IF(${X(c, 'rec_ytd')}>${P.usn_lim},1,0)`, 'int', null, null);
@@ -186,7 +235,7 @@
     row('vat', 'НДС с выручки', '₽', (i, c) => `=${X(c, 'rev')}*${X(c, 'vat_rate')}/(1+${X(c, 'vat_rate')})`);
     row('rev_net', 'Выручка без НДС', '₽', (i, c) => `=${X(c, 'rev')}-${X(c, 'vat')}`, 'money', 'total');
     sub('Расходы');
-    row('materials', 'Материалы на разлитое (с браком и боем), паллеты, стрейч и пилотные партии', '₽', (i, c) => `=${X(c, 'prod_l')}*(${S.FMT.map(f => `${P['sh' + f[0]]}/${f[1]}*${P['m' + f[0]]}`).join('+')})/(1-${P.waste})*${idc(c)}+IF(${M(c)}=${P.pilots_m},${P.pilots},0)+${X(c, 'pallets')}*(${P.pallet_price}+${P.stretch_per}*${P.stretch_price})*${idc(c)}`);
+    row('materials', 'Материалы на разлитое (с браком и боем), паллеты, стрейч и пилотные партии', '₽', (i, c) => `=${MX ? `(${X(c, 'prod1_l')}*(${S.FMT.map(f => `${P['sh' + f[0]]}/${f[1]}*${P['m' + f[0]]}`).join('+')})+${X(c, 'prod2_l')}*(${S.FMT.map(f => `${P['psh' + f[0]]}/${f[1]}*${P['xm' + f[0]]}`).join('+')}))` : `${X(c, 'prod_l')}*(${S.FMT.map(f => `${P['sh' + f[0]]}/${f[1]}*${P['m' + f[0]]}`).join('+')})`}/(1-${P.waste})*${idc(c)}+IF(${M(c)}=${P.pilots_m},${P.pilots},0)+${X(c, 'pallets')}*(${P.pallet_price}+${P.stretch_per}*${P.stretch_price})*${idc(c)}`);
     row('energy', 'Электричество и вода', '₽', (i, c) => `=${X(c, 'cap_l')}*${P.energy}*${idc(c)}`);
     row('staff', 'Персонал (оклады с листа «Персонал» × взносы)', '₽', (i, c) => `=${RS(L(5 + i) + sT)}*${P.tax_k}*${idc(c)}`);
     row('rent', 'Аренда', '₽', (i, c) => `=IF(${M(c)}>=${P.rent_start},${P.rent},0)*${idc(c)}`);
@@ -206,7 +255,7 @@
     row('contingency', 'Резерв на непредвиденное', '₽', (i, c) => `=${P.contingency}*(SUMIFS(${V('C')},${V('D')},${M(c)},${V('B')},"Да")+${X(c, 'new_pay')})`);
     row('capex', 'ИТОГО вложения в основные средства', '₽', (i, c) => `=${X(c, 'capex_sched')}+${X(c, 'new_pay')}+${X(c, 'contingency')}`, 'money', 'total');
     sub('Запас материалов (платим заранее, целыми партиями)');
-    const priceRef = { cap: P.cap_rub, pf: P.pf_avg, gb: P.gb_avg, gcap: P.gcap, label: `(${P.label}+${P.chz})`, pallet: P.pallet_price, stretch: P.stretch_price }, useRow = k => k === 'pallet' ? R.pallets : k === 'stretch' ? R.stretch_use : (k === 'cap' || k === 'pf') ? R.use_pet : (k === 'gb' || k === 'gcap') ? R.use_gl : R.use_pcs;
+    const priceRef = { cap: P.cap_rub, pf: MX ? P.pf_avg2 : P.pf_avg, gb: P.gb_avg, gcap: P.gcap, label: `(${P.label}+${P.chz})`, pallet: P.pallet_price, stretch: P.stretch_price }, useRow = k => k === 'pallet' ? R.pallets : k === 'stretch' ? R.stretch_use : (k === 'cap' || k === 'pf') ? R.use_pet : (k === 'gb' || k === 'gcap') ? R.use_gl : MX ? R.use_all : R.use_pcs;
     s.mats.forEach(mt => { const k = mt.key, U_ = useRow(k), un = mt.unit || 'шт';
       row(k + '_ord', mt.name + ': заказано и оплачено', un, (i, c, pc) => `=IF(OR(${M(c)}<${P[k + '_first']},${P[k + '_moq']}<=0),0,CEILING(MAX(0,SUMIF(${MR},"<="&(${M(c)}+${P[k + '_lead']}),$${CF}$${U_}:$${CL}$${U_})+MAX(0,${M(c)}+${P[k + '_lead']}-${N})*$${CL}$${U_}` + (pc ? `-SUM($${CF}${r}:${pc}${r})` : '') + `),${P[k + '_moq']}))`, 'int');
       row(k + '_stock', mt.name + ': запас на складе и в пути', un, (i, c) => `=SUM($${CF}${R[k + '_ord']}:${c}${R[k + '_ord']})-SUM($${CF}${U_}:${c}${U_})`, 'int', null, 'MIN'); });

@@ -32,7 +32,7 @@
       (s.batches || []).forEach(b => { if (b.type) return; if (b.l === s.utypes[0].l) b.type = 'A'; else { b.type = 'B'; if (b.l) s.utypes[1].l = b.l; if (b.price) s.utypes[1].price = b.price; } delete b.l; delete b.price; }); }
     BASE_S.utypes.forEach(t => { if (!s.utypes.find(z => z.id === t.id)) s.utypes.push(clone(t)); });
     { const REN = { 'Линии': 'Линии розлива', 'Оборудование': 'Вспомогательное оборудование цеха' }; s.capex.forEach(c => { if (REN[c.cat]) c.cat = REN[c.cat]; }); } // разделы переименованы
-    s.batches = s.batches || []; s.p = Object.assign({}, BASE_S.p, old); ['units0', 'l_unit', 'unit_price'].forEach(k => { delete s.p[k]; });
+    s.batches = s.batches || []; s.plan2 = s.plan2 || []; s.p = Object.assign({}, BASE_S.p, old); ['units0', 'l_unit', 'unit_price'].forEach(k => { delete s.p[k]; });
     if (old.sh07 == null) { s.p.sh07 = 0; if (old.p05 != null && old.p10 != null) s.p.p07 = Math.round((+old.p05 + +old.p10) / 2); if (old.w05 != null && old.w10 != null) s.p.w07 = Math.round((+old.w05 + +old.w10) / 2); if (old.pk10 != null) s.p.pk07 = old.pk10; if (old.gpk10 != null) s.p.gpk07 = old.gpk10; }
     if (old.chz == null) { const lb = old.label == null ? BASE_S.p.label + BASE_S.p.chz : +old.label || 0, cz = lb > 0.6 ? 0.6 : 0; s.p.chz = cz; s.p.label = Math.round((lb - cz) * 1000) / 1000; } // раньше код «Честного знака» сидел в цене этикетки: выделяем 0,6 ₽ отдельной строкой, сумма та же
     BASE_S.mats.forEach(mt => { const x = s.mats.find(z => z.key === mt.key); if (!x) s.mats.push(clone(mt)); else if (!x.unit) x.unit = mt.unit; });
@@ -323,7 +323,7 @@
   /* маркер отличия от базы: точка у поля; щелчок возвращает базовое значение.
      Выключено по решению владельца: базовый сценарий — просто шаблон, отличия от него у полей не подсвечиваются */
   const MARKS = false;
-  let DIFF = null; const FIRSTF = { staff: 'name', capex: 'name', plan: 'month', batch: 'type' };
+  let DIFF = null; const FIRSTF = { staff: 'name', capex: 'name', plan: 'month', plan2: 'month', batch: 'type' };
   function buildDiff() { const s = st.s, d = { staff: new Map(), capex: new Map(), plan: new Map(), removed: { staff: [], capex: [], plan: [] } };
     ['staff', 'capex', 'plan'].forEach(L => pairUp(BASE_S[L], s[L]).forEach(pr => { if (pr[1]) d[L].set(pr[1].id, pr[0] || null); else d.removed[L].push(pr[0]); })); DIFF = d; }
   const dvP = (k, x) => { const mt = Meta.by[k]; return k === 'payout_on' ? (x ? 'да' : 'нет') : mt.opts ? ((mt.opts.find(o => o[0] === x) || [0, x])[1]) : disp(x, mt.fmt); };
@@ -351,6 +351,13 @@
   const infoOpen = new Set(), cxOpen = new Set();
   const intro = (lead, more) => { const on = infoOpen.has(st.tab); return `<div class="intro"><p>${lead}${more ? ` <button type="button" class="lnk" data-act="info" aria-expanded="${on}">${on ? 'Свернуть' : 'Подробнее'}</button>` : ''}</p>${more && on ? `<div class="more${reveal === 'info' ? ' rv' : ''}">${more}</div>` : ''}</div>`; };
   const matsOn = s => s.mats.filter(mt => S.matOn(s.p, mt.key)); // материалы выбранной тары
+  /* две тары (стекло + ПЭТ): какую из них показывают вкладки «Продажи и цены», «Бутылка и упаковка», «Склад и паллеты» */
+  let TV = 'g';
+  function tv() { const p = st.s.p, mix = S.mixOn(p), pet = mix && TV === 'p', c = res.k.cost, m = res.m;
+    return { mix, pet, G: pet ? false : !!p.glass, sh: pet ? 'psh' : 'sh', pk: pet ? 'pp' : 'p', b: pet ? 'q' : 'b', c: pet ? c.pet : c, plan: pet ? 'plan2' : 'plan', nm: pet ? 'ПЭТ' : p.glass ? 'стекло' : 'ПЭТ',
+      soldL: mix ? m[pet ? 'sold2_l' : 'sold1_l'] : m.sold_l, prodL: mix ? m[pet ? 'prod2_l' : 'prod1_l'] : m.prod_l }; }
+  const tvSwitch = () => { const p = st.s.p; if (!S.mixOn(p)) return ''; return `<div class="row tvsw"><span class="tnote">Тары две. На этой вкладке показано:</span><span class="seg" role="group" aria-label="Какую тару показать"><button type="button" id="tv-g" data-act="tv:g" aria-pressed="${TV !== 'p'}">Стекло</button><button type="button" id="tv-p" data-act="tv:p" aria-pressed="${TV === 'p'}">ПЭТ — с ${mLabel(p.pet_m)}</button></span></div>`; };
+  const petHint = () => { const s = st.s; return S.mixOn(s.p) && !(s.plan2 || []).some(z => +z.liters > 0) ? `<div class="alert warn"><b>План продаж ПЭТ не задан</b><span>Пока в плане ПЭТ ноль литров, расчёт остаётся как для одного стекла. Литры, доли и цены ПЭТ вписываются на вкладке <button type="button" class="lnk" data-act="gopet">«Продажи и цены»</button>.</span></div>` : ''; };
   let focusId = '';
   const plur = (n, a, b, c3) => { const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a : d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c3; };
   const capCats = s => CATS.concat(s.capex.map(x => x.cat || 'Прочее').filter(x => !CATS.includes(x)).filter((x, i, a) => a.indexOf(x) === i));
@@ -363,7 +370,7 @@
   const pUnitFull = k => { const mt = Meta.by[k], f = mt.fmt; return (f === 'pct' || f === 'pct1') ? '%' : (f === 'month' || f === 'opt' || k === 'payout_on') ? '' : mt.unit; };
   const pUnit = k => { const x = pUnitFull(k); return x.length > 6 ? '' : x; }, pUnitLong = k => { const x = pUnitFull(k); return x.length > 6 ? x : ''; };
   function fields(gid, notes) { // параметры группы: карточки-столбики по подгруппам
-    const items = Meta.groups.find(g => g.id === gid).items.map(it => Meta.by[it[0]]).filter(mt => mt.sub !== 'Бутылки' && (!mt.tara || (mt.tara === 'glass') === !!st.s.p.glass)), subs = []; items.forEach(mt => { if (!subs.includes(mt.sub)) subs.push(mt.sub); });
+    const items = Meta.groups.find(g => g.id === gid).items.map(it => Meta.by[it[0]]).filter(mt => mt.sub !== 'Бутылки' && (!mt.tara || (mt.tara === 'glass') === tv().G)), subs = []; items.forEach(mt => { if (!subs.includes(mt.sub)) subs.push(mt.sub); });
     return '<div class="grps">' + subs.map(sb => `<section class="grp"><h4>${esc(sb)}${notes && notes[sb] ? `<span>${esc(notes[sb])}</span>` : ''}</h4>` + items.filter(mt => mt.sub === sb).map(mt => { const u = pUnit(mt.key);
       const ul = pUnitLong(mt.key), hint = [ul ? 'Единица: ' + ul : '', mt.hint || ''].filter(Boolean).join('. ');
       return `<div class="fr"><label for="p-${mt.key}">${esc(mt.short)}${hint ? `<small>${esc(hint)}</small>` : ''}</label><div class="in">${pIn(mt.key)}${u ? `<span class="u">${esc(u)}</span>` : ''}</div></div>`; }).join('') + '</section>').join('') + '</div>';
@@ -379,10 +386,10 @@
   const scale = (s, k, v) => { s.p[k] = +(s.p[k] * (1 + v / 100)).toFixed(4); };
   const addUnits = (id) => (s, v) => { v = Math.round(v); if (v <= 0) return; s.batches.push({ id: newId(), type: id, qty: v, month: 10 }); const cap = Math.round(capAt(s, 10)), ex = s.plan.find(q => q.month === 10); if (ex) ex.liters = cap; else s.plan.push({ id: newId(), month: 10, liters: cap }); };
   const LEVERS = [
-    { a: () => 'Отпускные цены', u: '%', d: 10, f: (s, v) => { BT.forEach(b => { const k = 'p' + b[0]; s.p[k] = Math.round(s.p[k] * (1 + v / 100)); }); } },
+    { a: () => 'Отпускные цены', u: '%', d: 10, f: (s, v) => { (S.mixOn(s.p) ? ['p', 'pp'] : ['p']).forEach(pre => BT.forEach(b => { const k = pre + b[0]; s.p[k] = Math.round(s.p[k] * (1 + v / 100)); })); } },
     { a: () => 'Продажи к плану', u: '%', d: -10, f: (s, v) => scale(s, 'caution', v) },
-    { a: () => 'Цена крышки', u: '%', d: -30, f: (s, v) => { if (s.p.glass) s.p.gcap = +(s.p.gcap * (1 + v / 100)).toFixed(2); else scale(s, 'cap_usd', v); } },
-    { a: s => s.p.glass ? 'Цена стеклянной бутылки' : 'Цена преформы', u: '%', d: -30, f: (s, v) => { if (s.p.glass) BT.forEach(b => { const q = 'gb' + b[0]; s.p[q] = +(s.p[q] * (1 + v / 100)).toFixed(2); }); else s.p.pf_kg = Math.round(s.p.pf_kg * (1 + v / 100)); } },
+    { a: () => 'Цена крышки', u: '%', d: -30, f: (s, v) => { if (s.p.glass) s.p.gcap = +(s.p.gcap * (1 + v / 100)).toFixed(2); if (!s.p.glass || S.mixOn(s.p)) scale(s, 'cap_usd', v); } },
+    { a: s => S.mixOn(s.p) ? 'Цена стеклянной бутылки и преформы' : s.p.glass ? 'Цена стеклянной бутылки' : 'Цена преформы', u: '%', d: -30, f: (s, v) => { if (s.p.glass) BT.forEach(b => { const q = 'gb' + b[0]; s.p[q] = +(s.p[q] * (1 + v / 100)).toFixed(2); }); if (!s.p.glass || S.mixOn(s.p)) s.p.pf_kg = Math.round(s.p.pf_kg * (1 + v / 100)); } },
     { a: () => 'Цена этикетки', u: '%', d: -50, f: (s, v) => scale(s, 'label', v) },
     { a: () => 'Оклады всем', u: '%', d: -10, f: (s, v) => { s.staff.forEach(e => { e.salary = Math.round(e.salary * (1 + v / 100)); }); } },
     { a: () => 'Логистика и бонусы сетям', u: 'п.п.', d: -2, f: (s, v) => { s.p.logist = Math.max(0, +(s.p.logist + v / 100).toFixed(4)); } },
@@ -409,6 +416,7 @@
     s.batches.forEach(bt => add('Установки', `Докупка: ${bt.qty} × ${tOf(s, bt.type).name}, запуск ${mLabel(bt.month)}`, z => { z.batches.push(clone(bt)); }));
     const pk = pl => pl.slice().sort((a, b) => a.month - b.month).map(q => q.month + ':' + q.liters).join('|'), pt = pl => pl.slice().sort((a, b) => a.month - b.month).map(q => 'с ' + mLabel(q.month) + ' — ' + pcs(q.liters) + ' л').join(', ');
     if (pk(B.plan) !== pk(s.plan)) add('Продажи и цены', `План продаж: ${pt(B.plan)} → ${pt(s.plan)}`, z => { z.plan = clone(s.plan); });
+    if (pk(B.plan2 || []) !== pk(s.plan2 || [])) add('Продажи и цены', `План продаж ПЭТ: ${pt(s.plan2 || []) || 'нет'}`, z => { z.plan2 = clone(s.plan2 || []); });
     pairUp(B.staff, s.staff).forEach(pr => { const b = pr[0], x = pr[1];
       if (b && !x) add('Люди', `Убран: ${b.name} (${rub(b.salary)} в месяц)`, z => { z.staff = z.staff.filter(e => e.id !== b.id); });
       else if (!b && x) add('Люди', `Добавлен: ${x.name}, ${rub(x.salary)} в месяц, с ${mLabel(x.from)}`, z => { z.staff.push(clone(x)); });
@@ -494,7 +502,7 @@
     const use = (key, price) => { let v = 0; for (let i = 1; i <= upto; i++) v += res.useBy[key][i - 1] * price * ic(i); return v; };
     const trayAvg = c.bpl ? BT.reduce((q, b, i) => q + (+p['sh' + b[0]] || 0) / b[2] * c.tray[i], 0) / c.bpl : 0;
     let pack = 0; for (let i = 1; i <= upto; i++) pack += m.use_pcs[i - 1] * (p.pack + trayAvg) * ic(i);
-    out.push(['Крышки', 'Материалы', use('cap', c.mat.cap) + use('gcap', c.mat.gcap)], [p.glass ? 'Бутылки стеклянные' : 'Преформы', 'Материалы', use('pf', c.mat.pf) + use('gb', c.mat.gb)], ['Этикетки', 'Материалы', use('label', c.mat.label)], ['Упаковка, лотки, паллеты, стрейч', 'Материалы', pack + use('pallet', c.mat.pallet) + use('stretch', c.mat.stretch) + (upto >= p.pilots_m ? p.pilots : 0)]);
+    out.push(['Крышки', 'Материалы', use('cap', c.mat.cap) + use('gcap', c.mat.gcap)], [S.mixOn(p) ? 'Бутылки и преформы' : p.glass ? 'Бутылки стеклянные' : 'Преформы', 'Материалы', use('pf', c.mat.pf) + use('gb', c.mat.gb)], ['Этикетки', 'Материалы', use('label', c.mat.label)], ['Упаковка, лотки, паллеты, стрейч', 'Материалы', pack + use('pallet', c.mat.pallet) + use('stretch', c.mat.stretch) + (upto >= p.pilots_m ? p.pilots : 0)]);
     out.push(['Запас материалов на складе', 'Материалы', Math.max(0, sumTo(m.wc))]);
     out.push(['Логистика и бонусы сетям', 'Продажи', sumTo(m.logist)], ['Маркетинг', 'Продажи', sumTo(m.mkt)], ['Возвраты и списания', 'Продажи', sumTo(m.returns)]);
     out.push(['Аренда', 'Постоянные', sumTo(m.rent)], ['Электричество и вода', 'Постоянные', sumTo(m.energy)], ['Обслуживание производства', 'Постоянные', sumTo(m.maint)], ['Прочие расходы', 'Постоянные', sumTo(m.other)]);
@@ -548,13 +556,14 @@
   const PUSEG = [['tare', 'Тара и упаковка'], ['energy', 'Вода и энергия'], ['staff', 'ФОТ'], ['rent', 'Аренда и обслуживание'], ['dep', 'Амортизация'], ['sell', 'Логистика и маркетинг'], ['tax', 'Налоги'], ['profit', 'Наша прибыль']];
   const nf2 = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   function pricePanel() {
-    const s = st.s, p = s.p, G = !!p.glass, per = S.unitPeriods(res)[PU.per] || [N - 11, N], u = S.unit(s, res, per[0], per[1]), fm = u.fm, view = PU.view;
+    const s = st.s, p = s.p, G = !!p.glass, per = S.unitPeriods(res)[PU.per] || [N - 11, N], u = S.unit(s, res, per[0], per[1]), fm = u.mix ? u.fm.filter(f => f.share > 0) : u.fm, view = PU.view; // при двух тарах показаны только бутылки с долей
     const f1 = v => nf1.format(Math.abs(v) < 0.05 ? 0 : v).replace('-', '−'), f2 = v => nf2.format(Math.abs(v) < 0.005 ? 0 : v).replace('-', '−'), pc1 = v => f1(v * 100) + ' %', pc0 = v => Math.round(v * 100) + ' %';
     const un = view === 'l' ? '₽ на литр' : view === 'pct' ? '% отпускной цены' : '₽ на бутылку';
     const V = (x, f) => view === 'l' ? x / f.vol : view === 'pct' ? (f.price > 0 ? x / f.price * 100 : 0) : x; // значение в выбранных единицах
     const M = (x, f) => view === 'l' ? x / f.vol : x, mt = (x, f) => f1(M(x, f)) + (view === 'l' ? ' ₽/л' : ' ₽'); // деньги: на бутылку или на литр
-    fm.forEach(f => { f.name = f.name.replace(' ', '\u00a0'); }); // «1,0 л» не разрывается на переносе
-    const sold = fm.filter(f => f.share > 0), best = sold.length > 1 ? sold.reduce((a, f) => f.profitPct > a.profitPct ? f : a, sold[0]) : null;
+    fm.forEach(f => { f.name = f.name.replace(' ', '\u00a0') + (u.mix ? (f.pet ? ' ПЭТ' : ' стекло') : ''); }); // «1,0 л» не разрывается на переносе; при двух тарах к имени добавляется тара
+    fm.forEach(f => { f.on = f.share > 0 && (!u.mix || f.sold > 0); }); // продаётся ли бутылка в этом периоде
+    const sold = fm.filter(f => f.on), best = sold.length > 1 ? sold.reduce((a, f) => f.profitPct > a.profitPct ? f : a, sold[0]) : null;
     if (!fm.find(f => f.key === PU.sel)) PU.sel = (sold.slice().sort((a, b) => b.sold - a.sold)[0] || fm[0]).key;
     const sel = fm.find(f => f.key === PU.sel);
     const seg = f => ({ tare: f.tare.total, energy: f.energy, staff: f.staffP + f.staffO, rent: f.rent + f.maint, dep: f.dep, sell: f.logist + f.returns + f.mkt, tax: f.vat + f.tax, profit: Math.max(0, f.profit) });
@@ -564,35 +573,35 @@
       `<p>Отпускная цена и цена на полке вписываются прямо в карточках. Отпускная цена — та же, что на вкладке «Продажи и цены»: меняете здесь — пересчитывается весь сценарий. Цена на полке нужна только этой вкладке: по ней видно, сколько накручивает сеть.</p><p>Цены тары — на вкладке «Бутылка и упаковка», сроки амортизации — внизу этой страницы.</p>`);
     const ctl = `<div class="row puctl"><div class="seg" role="group" aria-label="Период">${PUPER.map(x => `<button type="button" id="pu-per-${x[0]}" data-act="pu:per:${x[0]}" aria-pressed="${PU.per === x[0]}">${x[1]}</button>`).join('')}</div>
       <div class="seg" role="group" aria-label="Единицы">${PUVIEW.map(x => `<button type="button" id="pu-view-${x[0]}" data-act="pu:view:${x[0]}" aria-pressed="${view === x[0]}">${x[1]}</button>`).join('')}</div>
-      <span class="tnote">${mLabel(u.a)} — ${mLabel(u.b)}, ${G ? 'стекло' : 'ПЭТ'}. Продано ${pcs(u.B)} ${plur(Math.round(u.B), 'бутылка', 'бутылки', 'бутылок')}</span></div>`;
+      <span class="tnote">${mLabel(u.a)} — ${mLabel(u.b)}, ${u.mix ? 'стекло и ПЭТ' : G ? 'стекло' : 'ПЭТ'}. Продано ${pcs(u.B)} ${plur(Math.round(u.B), 'бутылка', 'бутылки', 'бутылок')}</span></div>`;
     if (!(u.B > 0)) return head + ctl + `<div class="alert warn"><b>Продаж нет</b><span>В выбранном периоде ни одной бутылки не продано — раскладывать нечего. Выберите другой период.</span></div>`;
     // --- карточки форматов: ввод цен и главные числа
-    const rrIn = k => { const v = +p['rr' + k] || 0; return `<span class="in"><input class="num" id="p-rr${k}" data-bind="p:rr${k}" data-fmt="int" inputmode="decimal" autocomplete="off" placeholder="не задана" value="${v ? esc(show(v, 'int')) : ''}"><span class="u">₽</span></span>`; };
+    const rrIn = k => { const v = +p[k] || 0; return `<span class="in"><input class="num" id="p-${k}" data-bind="p:${k}" data-fmt="int" inputmode="decimal" autocomplete="off" placeholder="не задана" value="${v ? esc(show(v, 'int')) : ''}"><span class="u">₽</span></span>`; };
     const rw = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`, idx = Math.abs(u.ip - 1) > 5e-4;
-    const cards = `<div class="pcards">` + fm.map(f => { const on = f.share > 0, loss = f.profit < 0, cur = f.key === PU.sel;
-      const note = !on ? ['', 'Доля в продажах 0 %. Расчёт условный: если бы продавали'] : loss ? ['bad', 'Убыток ' + f1(-f.profit) + ' ₽ с каждой бутылки'] : f.profitPct < 0.05 ? ['bad', 'Почти не зарабатывает: запас ' + pc1(f.profitPct) + ' цены'] : f === best ? ['good', 'Самая прибыльная: запас ' + pc1(f.profitPct) + ' цены'] : ['', 'Запас ' + pc1(f.profitPct) + ' отпускной цены'];
-      return `<article class="pcard${cur ? ' sel' : ''}${on ? '' : ' off'}"><header><b>${f.name}</b><span>${on ? pc0(f.share) + ' литров' : 'не продаётся'}</span></header>
-        <div class="pcin"><label for="p-p${f.key}">Отпускная цена с НДС${bin('p' + f.key)}</label><label for="p-rr${f.key}">Цена на полке (РРЦ)${rrIn(f.key)}</label></div>
+    const cards = `<div class="pcards">` + fm.map(f => { const on = f.on, loss = f.profit < 0, cur = f.key === PU.sel;
+      const note = !on ? ['', u.mix ? 'В этом периоде не продаётся. Расчёт условный' : 'Доля в продажах 0 %. Расчёт условный: если бы продавали'] : loss ? ['bad', 'Убыток ' + f1(-f.profit) + ' ₽ с каждой бутылки'] : f.profitPct < 0.05 ? ['bad', 'Почти не зарабатывает: запас ' + pc1(f.profitPct) + ' цены'] : f === best ? ['good', 'Самая прибыльная: запас ' + pc1(f.profitPct) + ' цены'] : ['', 'Запас ' + pc1(f.profitPct) + ' отпускной цены'];
+      return `<article class="pcard${cur ? ' sel' : ''}${on ? '' : ' off'}"><header><b>${f.name}</b><span>${on ? pc0(f.share) + ' литров' + (u.mix ? (f.pet ? ' ПЭТ' : ' стекла') : '') : 'не продаётся'}</span></header>
+        <div class="pcin"><label for="p-${f.pk}">Отпускная цена с НДС${bin(f.pk)}</label><label for="p-${f.rk}">Цена на полке (РРЦ)${rrIn(f.rk)}</label></div>
         ${idx ? `<p class="pcidx">За период, с индексацией: ${f1(f.price)} ₽${f.rrp > 0 ? ' и ' + f1(f.rrp) + ' ₽' : ''}</p>` : ''}
         <div class="pcrows">${rw('Себестоимость производства', mt(f.cogs, f))}${rw('Валовая маржа', mt(f.gross, f) + ' / ' + pc1(f.grossPct))}${rw('Наценка на себестоимость', mt(f.gross, f) + ' / ' + pc1(f.markup))}${rw('Полная себестоимость', mt(f.cost, f))}${rw('Наценка сети', f.rrp > 0 ? mt(f.retail, f) + ' / ' + pc1(f.retailPct) : '<span class="calc">цена на полке не задана</span>')}</div>
         <div class="pcnet"><span>Чистая прибыль</span><b class="${loss ? 'neg' : on ? 'pos' : ''}">${mt(f.profit, f)}</b></div>
         <p class="pcnote ${note[0]}">${note[1]}</p>
         <button type="button" class="lnk pcsel" id="pu-sel-${f.key}" data-act="pusel:${f.key}" aria-pressed="${cur}">${cur ? 'Разобрана по шагам ниже' : 'Разобрать по шагам'}</button></article>`; }).join('') + `</div>`;
     // --- сравнение форматов: полосы (в рублях) или столбцы одной высоты (в долях цены)
-    const fixSame = f => f.staffP + f.staffO + f.rent + f.maint + f.dep, lo = sold[0], hi = sold[sold.length - 1];
+    const fixSame = f => f.staffP + f.staffO + f.rent + f.maint + f.dep, byPr = sold.slice().sort((x, y) => x.price - y.price), lo = u.mix ? byPr[0] : sold[0], hi = u.mix ? byPr[byPr.length - 1] : sold[sold.length - 1]; // при двух тарах сравниваем самую дешёвую бутылку с самой дорогой
     const insight = sold.length > 1 ? `Люди, аренда, обслуживание и амортизация делятся поровну на каждую бутылку — по ${f1(fixSame(lo))} ₽. У ${lo.name} это ${pc0(fixSame(lo) / lo.price)} отпускной цены, у ${hi.name} — ${pc0(fixSame(hi) / hi.price)}.` : `Люди, аренда, обслуживание и амортизация — ${f1(fixSame(fm[0]))} ₽ на каждую бутылку.`;
     const tip = (x, v, f) => `${x[0] === 'tax' ? taxName : x[1]}: ${f1(v)} ₽ на бутылку — ${pc1(f.price > 0 ? v / f.price : 0)} отпускной цены`;
     const legend = rev => { const a = PUSEG.map(x => `<span><i class="ps-${x[0]}"></i>${x[0] === 'tax' ? 'Налоги: ' + taxName : x[1]}</span>`); if (rev) a.reverse(); return a.join(''); };
     let chart;
     if (view === 'pct') {
-      chart = `<div class="pvert"><div class="pcols">` + fm.map(f => { const g = seg(f), T = tot(f), on = f.share > 0, loss = f.profit < 0;
+      chart = `<div class="pvert"><div class="pcols">` + fm.map(f => { const g = seg(f), T = tot(f), on = f.on, loss = f.profit < 0;
         const sg = PUSEG.map(x => { const v = g[x[0]]; if (!(v > 0)) return ''; const h = v / T * 100, big = h >= 5 || (x[0] === 'profit' && h >= 3.8), pre = x[0] === 'tare' ? 'тара ' : x[0] === 'staff' ? 'ФОТ ' : x[0] === 'profit' && h >= 9 ? 'прибыль ' : '';
           return `<i class="ps-${x[0]}" style="height:${h.toFixed(3)}%" title="${esc(tip(x, v, f))}">${big ? (pre ? `<em>${pre}</em>` : '') + pc0(v / f.price) : ''}</i>`; }).join('');
         return `<div class="pcol${on ? '' : ' off'}"><span class="top">${f1(f.price)} ₽</span><div class="pcolbar" role="img" aria-label="${f.name}: доли статей в отпускной цене">${sg}</div><b>${f.name}</b><span class="sub ${!on ? '' : loss ? 'neg' : 'pos'}">${on ? (loss ? 'убыток ' : 'прибыль ') + f1(Math.abs(f.profit)) + ' ₽' : 'не продаётся'}</span></div>`; }).join('') +
         `</div><div class="legend pvleg">${legend(true)}</div></div>`;
     } else {
       const ext = f => Math.max(tot(f), f.profit >= 0 && f.rrp > f.price ? f.rrp : 0), scale = Math.max(1e-9, ...fm.map(f => M(ext(f), f)));
-      chart = `<div class="legend pleg">${legend(false)}<span><i class="ps-net"></i>Наценка сети до цены на полке</span></div><div class="pbars">` + fm.map(f => { const g = seg(f), on = f.share > 0, loss = f.profit < 0, net = !loss && f.rrp > f.price ? f.rrp - f.price : 0;
+      chart = `<div class="legend pleg">${legend(false)}<span><i class="ps-net"></i>Наценка сети до цены на полке</span></div><div class="pbars${u.mix ? ' wide' : ''}">` + fm.map(f => { const g = seg(f), on = f.on, loss = f.profit < 0, net = !loss && f.rrp > f.price ? f.rrp - f.price : 0;
         const sg = PUSEG.map(x => { const v = g[x[0]]; if (!(v > 0)) return ''; const w = M(v, f) / scale * 100;
           return `<i class="ps-${x[0]}" style="width:${w.toFixed(3)}%" title="${esc(tip(x, v, f))}">${w >= 4.2 ? (x[0] === 'profit' && w >= 13 ? 'прибыль ' : '') + nf0.format(Math.round(M(v, f))) : ''}</i>`; }).join('');
         const nw = M(net, f) / scale * 100, nt = net > 0 ? `<i class="ps-net" style="width:${nw.toFixed(3)}%" title="Наценка сети: ${f1(net)} ₽ на бутылку — ${pc1(f.retailPct)} к отпускной цене">${nw >= 9 ? 'сеть ' + nf0.format(Math.round(M(net, f))) : ''}</i>` : '';
@@ -613,12 +622,12 @@
     const wfLead = sel.rrp > sel.price ? `Из ${f1(sel.rrp)} ₽ на полке нам остаётся ${f1(sel.profit)} ₽.` : `Из ${f1(sel.price)} ₽ отпускной цены нам остаётся ${f1(sel.profit)} ₽. Впишите цену на полке — появится наценка сети.`;
     // --- тара подробно
     const fv = (x, f) => view === 'pct' ? f1(V(x, f)) : f2(V(x, f));
-    const tr = (lab, fn, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${lab}</td>${fm.map(f => `<td class="r${f.share > 0 ? '' : ' calc'}">${fn(f)}</td>`).join('')}</tr>`, th = fm.map(f => `<th class="r">${f.name}</th>`).join('');
+    const tr = (lab, fn, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${lab}</td>${fm.map(f => `<td class="r${f.on ? '' : ' calc'}">${fn(f)}</td>`).join('')}</tr>`, th = fm.map(f => `<th class="r">${f.name}</th>`).join('');
     const tareT = `<div class="tbl"><table class="put"><thead><tr><th>Статья, ${un}</th>${th}</tr></thead><tbody>` +
-      tr(G ? 'Бутылка, стекло' : 'Бутылка: ПЭТ-преформа', f => fv(f.tare.bottle, f)) + tr('Пробка', f => fv(f.tare.cap, f)) + tr('Этикетка', f => fv(f.tare.label, f)) + tr('Код «Честного знака»', f => fv(f.tare.chz, f)) +
+      tr(u.mix ? 'Бутылка или преформа' : G ? 'Бутылка, стекло' : 'Бутылка: ПЭТ-преформа', f => fv(f.tare.bottle, f)) + tr('Пробка', f => fv(f.tare.cap, f)) + tr('Этикетка', f => fv(f.tare.label, f)) + tr('Код «Честного знака»', f => fv(f.tare.chz, f)) +
       tr('Плёнка и лоток', f => fv(f.tare.pack + f.tare.tray, f)) + tr('Паллета и стрейч-плёнка', f => fv(f.tare.pallet, f)) + `</tbody><tfoot>` + tr('Тара всего', f => fv(f.tare.total, f)) + tr('Доля в отпускной цене', f => pc0(f.price > 0 ? f.tare.total / f.price : 0), 'sub') + `</tfoot></table></div>`;
     const same = f => f.tare.cap + f.tare.label + f.tare.chz;
-    const tareNote = sold.length > 1 ? `Пробка, этикетка и «Честный знак» стоят одинаково для любой бутылки — ${f1(same(lo))} ₽. У ${lo.name} это ${pc0(same(lo) / lo.price)} отпускной цены, у ${hi.name} — ${pc0(same(hi) / hi.price)}.` : '';
+    const tareNote = sold.length > 1 && !u.mix ? `Пробка, этикетка и «Честный знак» стоят одинаково для любой бутылки — ${f1(same(lo))} ₽. У ${lo.name} это ${pc0(same(lo) / lo.price)} отпускной цены, у ${hi.name} — ${pc0(same(hi) / hi.price)}.` : '';
     // --- все статьи таблицей
     const line = (lab, fn, cls) => tr(lab, f => f1(V(fn(f), f)), cls);
     const full = !PU.tbl ? '' : `<div class="tbl"><table class="put"><thead><tr><th>Статья, ${un}</th>${th}</tr></thead><tbody>` +
@@ -628,7 +637,7 @@
       line('Себестоимость производства', f => f.cogs, 'sum') + line('Валовая прибыль', f => f.gross, 'sum') +
       line('Логистика и бонусы сетям', f => f.logist) + line('Возвраты и списания', f => f.returns) + line('Маркетинг', f => f.mkt) + line('ФОТ офиса', f => f.staffO) +
       line('Полная себестоимость', f => f.cost, 'sum') + line(u.osn ? 'Налог на прибыль' : 'Налог УСН', f => f.tax) + line('Чистая прибыль', f => f.profit, 'sum') +
-      `</tbody><tfoot>` + tr('Продано за период, бутылок', f => f.share > 0 ? pcs(f.sold) : '—') + `</tfoot></table></div>`;
+      `</tbody><tfoot>` + tr('Продано за период, бутылок', f => f.on ? pcs(f.sold) : '—') + `</tfoot></table></div>`;
     // --- как посчитано
     const d = u.dep, Y = d.years, yr = n => n + ' ' + plur(n, 'год', 'года', 'лет');
     const depTxt = [[d.base.eq, 'оборудование', Y.eq], [d.base.rep, 'ремонт', Y.rep], [d.base.mold, 'пресс-формы', Y.mold]].filter(x => x[0] > 0).map(x => x[1] + ' ' + mln(x[0]) + ' на ' + yr(x[2])).join(', ');
@@ -691,26 +700,26 @@
       ${fields('prod')}`;
     }
     if (t === 'sales') {
-      const plan = s.plan.slice().sort((a, b) => a.month - b.month), sh = byF(p, 'sh'), pr = byF(p, 'p'), sold = BT.map(b => m['b' + b[0]]), sum = sumA;
-      const revT = i => sold[i].reduce((a, x, q) => a + x * pr[i] * S.idxP(p, q + 1), 0), revAll = sumA(BT.map((b, i) => revT(i))), shSum = sumA(sh);
+      const V = tv(), c = V.c, plan = (s[V.plan] || []).slice().sort((a, b) => a.month - b.month), sh = byF(p, V.sh), pr = byF(p, V.pk), sold = BT.map(b => m[V.b + b[0]]), sum = sumA;
+      const revT = i => sold[i].reduce((a, x, q) => a + x * pr[i] * S.idxP(p, q + 1), 0), revAll = V.mix ? sumA(m.rev) : sumA(BT.map((b, i) => revT(i))), shSum = sumA(sh);
       const palOf = (lit, i) => c.pal[i].bottles ? lit * sh[i] / BT[i][2] / c.pal[i].bottles : 0;
-      return `<h3>Форматы бутылки: доля, цена и что это даёт</h3>
+      return tvSwitch() + (V.pet ? petHint() : '') + `<h3>Форматы бутылки${V.mix ? ' — ' + V.nm : ''}: доля, цена и что это даёт</h3>
       <div class="bcards">` + BT.map((b, i) => `<article class="bcard"><div class="bpic"><div class="cols2">${colSvg([[sh[i], 'var(--water)', 'Доля литров', Math.round(sh[i] * 100) + ' %']], 120, 'литры')}${colSvg([[revAll ? revT(i) / revAll : 0, 'var(--brand)', 'Доля выручки', (revAll ? Math.round(revT(i) / revAll * 100) : 0) + ' %']], 120, 'выручка')}</div><b>${b[1]}</b>${sh[i] > 0 ? '' : notSold}</div><div class="brows">
-          ${brow('Доля литров', bin('sh' + b[0]))}${brow('Цена продажи с завода, с НДС', bin('p' + b[0]))}
-          <div class="bres"><h5>Результат</h5>${brow('В ' + ENDL + ': бутылок', pcs(sold[i][last]))}${brow('В ' + ENDL + ': паллет', nf1.format(palOf(m.sold_l[last], i)))}
+          ${brow(V.mix ? 'Доля литров в ' + (V.pet ? 'ПЭТ' : 'стекле') : 'Доля литров', bin(V.sh + b[0]))}${brow('Цена продажи с завода, с НДС', bin(V.pk + b[0]))}
+          <div class="bres"><h5>Результат</h5>${brow('В ' + ENDL + ': бутылок', pcs(sold[i][last]))}${brow('В ' + ENDL + ': паллет', nf1.format(palOf(V.soldL[last], i)))}
           ${brow('За 5 лет: бутылок', pcs(sum(sold[i])))}${brow('За 5 лет: выручка', mln(revT(i)))}${brow('Доля в выручке', (revAll ? Math.round(revT(i) / revAll * 100) : 0) + ' %')}</div></div></article>`).join('') + `</div>
       <p class="${Math.abs(shSum - 1) < 1e-4 ? '' : 'bad'}">Сумма долей: ${show(shSum, 'pct')} %${Math.abs(shSum - 1) < 1e-4 ? '.' : ' — должно быть 100 %.'} Формат с долей 0 % не продаётся: бутылок, материалов и паллет по нему в расчёте нет. Столбики: доля бутылки в литрах и в выручке. Цена за литр: ${BT.map((b, i) => b[1] + ' — ' + Math.round(pr[i] / b[2]) + ' ₽').join(', ')}.</p>
-      <h3>План продаж</h3><p>Сколько литров в месяц вы продаёте на полном ходу. Каждая строка задаёт новый уровень с указанного месяца. План выше мощности — продажи теряются; ниже — установки простаивают.</p>
+      <h3>План продаж${V.mix ? ' — ' + V.nm : ''}</h3><p>${V.pet ? 'ПЭТ продаётся с ' + mLabel(p.pet_m) + ' — месяц задаётся на вкладке «Бутылка и упаковка»; уровни раньше этого месяца не действуют. Разгона у ПЭТ нет: он задаётся уровнями плана. ' : ''}${V.mix ? 'Вода и линия общие для обеих тар: если на оба плана не хватает, обе урезаются в одной пропорции. ' : ''}Сколько литров в месяц вы продаёте на полном ходу. Каждая строка задаёт новый уровень с указанного месяца. План выше мощности — продажи теряются; ниже — установки простаивают.</p>
       <div class="tbl"><table><thead><tr><th>С месяца</th><th class="r">План, литров в месяц</th>${BT.map(b => `<th class="r">${b[1]}, бут.</th>`).join('')}<th class="r">Паллет в месяц</th><th class="r">Мощность, л</th><th></th></tr></thead><tbody>` +
-        plan.map(q => `<tr><td class="mo">${monthSel('pl-' + q.id + '-month', 'plan:' + q.id + ':month', q.month)}</td><td class="n">${num('pl-' + q.id + '-liters', 'plan:' + q.id + ':liters', q.liters, 'int')}</td>${BT.map((b, i) => `<td class="r calc">${pcs(q.liters * sh[i] / b[2])}</td>`).join('')}<td class="r calc">${nf1.format(sumA(BT.map((b, i) => palOf(q.liters, i))))}</td><td class="r calc">${pcs(capAt(s, Math.max(q.month, p.start_m)))}</td><td>${plan.length > 1 ? `<button class="x" data-act="del:plan:${q.id}" aria-label="Удалить">×</button>` : ''}</td></tr>`).join('') +
-        `</tbody></table></div><div class="row"><button class="btn" data-act="add:plan">＋ Новый уровень плана</button>${removedChip('plan')}</div>${fields('sales')}`;
+        plan.map(q => `<tr><td class="mo">${monthSel('pl-' + q.id + '-month', V.plan + ':' + q.id + ':month', q.month)}</td><td class="n">${num('pl-' + q.id + '-liters', V.plan + ':' + q.id + ':liters', q.liters, 'int')}</td>${BT.map((b, i) => `<td class="r calc">${pcs(q.liters * sh[i] / b[2])}</td>`).join('')}<td class="r calc">${nf1.format(sumA(BT.map((b, i) => palOf(q.liters, i))))}</td><td class="r calc">${pcs(capAt(s, Math.max(q.month, p.start_m)))}</td><td>${plan.length > 1 ? `<button class="x" data-act="del:${V.plan}:${q.id}" aria-label="Удалить">×</button>` : ''}</td></tr>`).join('') +
+        `</tbody></table></div><div class="row"><button class="btn" data-act="add:${V.plan}">＋ Новый уровень плана${V.pet ? ' ПЭТ' : ''}</button>${V.pet ? '' : removedChip('plan')}</div>${fields('sales')}`;
     }
     if (t === 'bottle') {
-      const G = !!p.glass, gp = G ? 'g' : '', pr = byF(p, 'p'), shB = byF(p, 'sh'), cols = ['#EA3943', '#F5822A', '#F0B90B', '#8A94A3'], nm = [G ? 'Бутылка' : 'Преформа', 'Крышка', 'Этикетка и «Честный знак»', 'Плёнка и лоток'], mxp = Math.max(1, ...pr);
+      const V = tv(), c = V.c, MXD = V.mix, G = V.G, gp = G ? 'g' : '', pr = byF(p, V.pk), shB = byF(p, V.sh), cols = ['#EA3943', '#F5822A', '#F0B90B', '#8A94A3'], nm = [G ? 'Бутылка' : 'Преформа', 'Крышка', 'Этикетка и «Честный знак»', 'Плёнка и лоток'], mxp = Math.max(1, ...pr);
       const lays = n => n + ' ' + plur(n, 'слой', 'слоя', 'слоёв'), heavy = BT.filter((b, i) => shB[i] > 0 && c.pal[i].byKg < c.pal[i].byH).map(b => b[1]);
       return intro(`Здесь выбирается тара и её цена. Столбик — цена продажи с завода: снизу материалы, зелёная часть остаётся вам.`, `<p>Слои снизу — ${G ? 'бутылка' : 'преформа'}, крышка, этикетка, плёнка с лотком. Зелёная часть — то, что остаётся на зарплаты, аренду, логистику, налоги и прибыль. Цена продажи меняется на вкладке «Продажи и цены». У ПЭТ и у стекла свои цены, вес, размеры и партии закупки: переключение ничего не стирает, можно сравнивать туда и обратно.</p>`) + `
-      <div class="tarasw"><span class="in">${markFor('p:glass', 'opt')}<span class="seg" role="group" aria-label="Тара"><button type="button" data-act="tara:0" aria-pressed="${!G}">ПЭТ-бутылка</button><button type="button" data-act="tara:1" aria-pressed="${G}">Стеклянная бутылка</button></span></span>
-        <span class="tnote">${G ? 'Бутылка покупается готовой — цена за штуку. Крышка своя. Цены и вес стекла сейчас — оценка: впишите данные поставщика.' : 'Бутылка выдувается на своей линии из преформы: цена = вес преформы × цена за килограмм.'}</span></div>` +
+      <div class="tarasw"><span class="in">${markFor('p:glass', 'opt')}<span class="seg" role="group" aria-label="Тара"><button type="button" id="tara-0" data-act="tara:0" aria-pressed="${!p.glass}">ПЭТ-бутылка</button><button type="button" id="tara-1" data-act="tara:1" aria-pressed="${!!p.glass && !MXD}">Стеклянная бутылка</button><button type="button" id="tara-2" data-act="tara:2" aria-pressed="${MXD}">Стекло + ПЭТ</button></span></span>${MXD ? `<label class="petm" for="p-pet_m">ПЭТ продаётся с ${pIn('pet_m')}</label>` : ''}
+        <span class="tnote">${MXD ? 'Стартуем со стекла, с выбранного месяца добавляется ПЭТ. Линия розлива и вода общие. У каждой тары свои доли, цены и план продаж — они на вкладке «Продажи и цены».' : G ? 'Бутылка покупается готовой — цена за штуку. Крышка своя. Цены и вес стекла сейчас — оценка: впишите данные поставщика.' : 'Бутылка выдувается на своей линии из преформы: цена = вес преформы × цена за килограмм.'}</span></div>` + petHint() + tvSwitch() +
       (heavy.length ? `<div class="alert warn"><b>Вес паллеты</b><span>Бутылку ${heavy.join(', ')} ограничивает вес, а не высота: слоёв на паллете меньше, чем вошло бы по высоте. Предел сейчас ${pcs(p.pal_kg)} кг — он задаётся на вкладке «Склад и паллеты».</span></div>` : '') + `
       <div class="colchart">` + BT.map((b, i) => { const parts = [c.bt[i], c.capA, p.label + (+p.chz || 0), p.pack + c.tray[i]], tot = c.m[i], H = Math.round(240 * pr[i] / mxp);
           return `<div class="cc"><span class="cctop">${pr[i]} ₽</span>${colSvg(parts.map((x, j) => [pr[i] ? x / pr[i] : 0, cols[j], nm[j] + ' ' + nf1.format(x) + ' ₽', nf1.format(x)]).concat([[pr[i] ? Math.max(0, 1 - tot / pr[i]) : 0, 'var(--brand)', 'Остаётся ' + nf1.format(pr[i] - tot) + ' ₽', '<b>остаётся ' + nf1.format(pr[i] - tot) + ' ₽ (' + (pr[i] ? Math.round((1 - tot / pr[i]) * 100) : 0) + ' %)</b>']]), H)}<b>${b[1]}</b><span class="ccsub">${shB[i] > 0 ? 'материалы ' + nf1.format(tot) + ' ₽' : 'не продаётся'}</span></div>`; }).join('') +
@@ -727,18 +736,18 @@
       <p>Размеры${G ? ', вес и цены стеклянных бутылок' : ' бутылок'} — оценка по типовой таре такого объёма. Впишите данные поставщика: от размеров и веса зависит, сколько встаёт на паллету.</p>${fields('bottle')}`;
     }
     if (t === 'stock') {
-      const sh = byF(p, 'sh'), bp = BT.map((b, i) => c.bpl ? sh[i] / b[2] / c.bpl : 0), pf = s.mats.find(x => x.key === (p.glass ? 'gb' : 'pf'));
-      const alt = S.pallet(Object.assign({}, p, { pal_w: p.pal_w === 800 ? 1000 : 800 })), PN = w => w === 800 ? 'европаллета 1200 × 800' : 'американская 1200 × 1000', selName = PN(p.pal_w), altName = PN(p.pal_w === 800 ? 1000 : 800), lim = x => x.byKg < x.byH ? 'вес' : 'высота';
-      return intro(`Материалы покупаются целыми партиями и заранее; оплата — 15-го числа месяца заказа.`, `<p>Заказ покрывает расход на столько месяцев вперёд, сколько указано в столбце «за сколько месяцев». ${p.glass ? 'Показаны материалы для стеклянной тары; партии для ПЭТ сохранены и вернутся при переключении.' : 'Первая партия крышек едет вместе с линией и приходит в ' + mLabel(3) + '.'}</p>`) + `
+      const V = tv(), cv = V.c, sh = byF(p, V.sh), bp = BT.map((b, i) => cv.bpl ? sh[i] / b[2] / cv.bpl : 0), pf = s.mats.find(x => x.key === (V.G ? 'gb' : 'pf'));
+      const alt = S.pallet(Object.assign({}, p, { pal_w: p.pal_w === 800 ? 1000 : 800 }), V.G ? 1 : 0), PN = w => w === 800 ? 'европаллета 1200 × 800' : 'американская 1200 × 1000', selName = PN(p.pal_w), altName = PN(p.pal_w === 800 ? 1000 : 800), lim = x => x.byKg < x.byH ? 'вес' : 'высота';
+      return intro(`Материалы покупаются целыми партиями и заранее; оплата — 15-го числа месяца заказа.`, `<p>Заказ покрывает расход на столько месяцев вперёд, сколько указано в столбце «за сколько месяцев». ${V.mix ? 'Тары две: в таблице материалы и для стекла, и для ПЭТ.' : p.glass ? 'Показаны материалы для стеклянной тары; партии для ПЭТ сохранены и вернутся при переключении.' : 'Первая партия крышек едет вместе с линией и приходит в ' + mLabel(3) + '.'}</p>`) + `
       <div class="tbl"><table><thead><tr><th>Материал</th><th class="r">Цена</th><th class="r">Партия</th><th class="r">Заказ за сколько месяцев</th><th>Первый заказ</th><th class="r">Транспорт следующих партий, ₽</th><th class="r">Расход в ${ENDL}</th><th class="r">Куплено за период</th></tr></thead><tbody>` +
         matsOn(s).map(mt => `<tr><td><b>${esc(mt.name)}</b></td><td class="r calc">${nf1.format(c.mat[mt.key])} ₽/${mt.unit}</td><td class="n"><span class="in">${num('mt-' + mt.key + '-moq', 'mat:' + mt.key + ':moq', mt.moq, 'int')}<span class="u">${mt.unit}</span></span></td><td class="n">${num('mt-' + mt.key + '-lead', 'mat:' + mt.key + ':lead', mt.lead, 'int')}</td><td class="mo">${monthSel('mt-' + mt.key + '-first', 'mat:' + mt.key + ':first', mt.first)}</td><td class="n">${num('mt-' + mt.key + '-ship', 'mat:' + mt.key + ':ship', mt.ship, 'money')}</td><td class="r calc">${mt.unit === 'кг' ? nf1.format(res.useBy[mt.key][last]) : pcs(res.useBy[mt.key][last])} ${mt.unit}</td><td class="r calc">${pcs(res.ord[mt.key].reduce((a, b) => a + b, 0))} ${mt.unit}</td></tr>`).join('') +
-        `</tbody></table></div><p>Партию ${p.glass ? 'стеклянных бутылок' : 'преформ'} ${pcs(pf.moq)} шт заказывайте в пропорции продаж: ${BT.map((b, i) => sh[i] > 0 ? b[1] + ' — ' + pcs(pf.moq * bp[i]) : '').filter(Boolean).join(', ')} шт. В запасах материалов заморожено до ${mln(k.wcMax)}.</p>
-      <h3>Сколько бутылок встаёт на паллету</h3>
+        `</tbody></table></div>${tvSwitch()}<p>Партию ${V.G ? 'стеклянных бутылок' : 'преформ'} ${pcs(pf.moq)} шт заказывайте в пропорции продаж: ${BT.map((b, i) => sh[i] > 0 ? b[1] + ' — ' + pcs(pf.moq * bp[i]) : '').filter(Boolean).join(', ')} шт. В запасах материалов заморожено до ${mln(k.wcMax)}.</p>
+      <h3>Сколько бутылок встаёт на паллету${V.mix ? ' — ' + V.nm : ''}</h3>
       <p>Считается из размеров бутылки и упаковки: сколько упаковок помещается в слой и сколько слоёв проходит по высоте и по весу. Это оценка простой раскладкой рядами; смешанная раскладка иногда даёт на одну-две упаковки в слое больше.</p>
       <div class="tbl"><table class="pal"><thead><tr><th colspan="3"></th><th colspan="7" class="gh">Выбрана: ${selName}</th><th colspan="3" class="gh">Для сравнения: ${altName}</th></tr>
         <tr><th>Бутылка</th><th class="r">Размер, мм</th><th class="r">В упаковке</th><th class="r gl">Упаковок в слое</th><th class="r">Бутылок в слое</th><th class="r">Слоёв</th><th class="r">Бутылок на паллете</th><th class="r">Вес груза</th><th>Что ограничивает</th><th class="r">Паллет в ${ENDL}</th><th class="r gl">Бутылок на паллете</th><th class="r">Вес груза</th><th>Что ограничивает</th></tr></thead><tbody>` +
-        BT.map((b, i) => { const x = c.pal[i], y = alt[i], df = y.bottles - x.bottles; return `<tr><td><b>${b[1]}</b>${sh[i] > 0 ? '' : notSold}</td><td class="r calc">⌀ ${S.tara(p, 'd', b[0])} × ${S.tara(p, 'h', b[0])}</td><td class="r calc">${S.tara(p, 'pk', b[0])} (${x.pc} × ${x.pr})</td><td class="r calc gl">${x.packs}</td><td class="r calc">${x.perLayer}</td><td class="r calc">${x.layers}</td><td class="r"><b>${pcs(x.bottles)}</b></td><td class="r calc">${pcs(x.kg)} кг</td><td class="calc">${lim(x)}</td><td class="r calc">${nf1.format(x.bottles ? m.prod_l[last] * sh[i] / b[2] / x.bottles : 0)}</td><td class="r calc gl" title="${y.packs} упаковок в слое × ${y.layers} слоёв">${pcs(y.bottles)}${df ? ` <span class="${df > 0 ? 'more' : 'less'}">${df > 0 ? '+' : '−'}${pcs(Math.abs(df))}</span>` : ''}</td><td class="r calc">${pcs(y.kg)} кг</td><td class="calc">${lim(y)}</td></tr>`; }).join('') +
-        `</tbody><tfoot><tr><td colspan="9">Всего паллет в месяц на полном ходу</td><td class="r">${nf1.format(m.pallets[last])}</td><td colspan="3" class="gl"></td></tr></tfoot></table></div>
+        BT.map((b, i) => { const x = cv.pal[i], y = alt[i], df = y.bottles - x.bottles, tg = V.G ? 1 : 0; return `<tr><td><b>${b[1]}</b>${sh[i] > 0 ? '' : notSold}</td><td class="r calc">⌀ ${S.tara(p, 'd', b[0], tg)} × ${S.tara(p, 'h', b[0], tg)}</td><td class="r calc">${S.tara(p, 'pk', b[0], tg)} (${x.pc} × ${x.pr})</td><td class="r calc gl">${x.packs}</td><td class="r calc">${x.perLayer}</td><td class="r calc">${x.layers}</td><td class="r"><b>${pcs(x.bottles)}</b></td><td class="r calc">${pcs(x.kg)} кг</td><td class="calc">${lim(x)}</td><td class="r calc">${nf1.format(x.bottles ? V.prodL[last] * sh[i] / b[2] / x.bottles : 0)}</td><td class="r calc gl" title="${y.packs} упаковок в слое × ${y.layers} слоёв">${pcs(y.bottles)}${df ? ` <span class="${df > 0 ? 'more' : 'less'}">${df > 0 ? '+' : '−'}${pcs(Math.abs(df))}</span>` : ''}</td><td class="r calc">${pcs(y.kg)} кг</td><td class="calc">${lim(y)}</td></tr>`; }).join('') +
+        `</tbody><tfoot><tr><td colspan="9">Всего паллет в месяц на полном ходу${V.mix ? ', обе тары' : ''}</td><td class="r">${nf1.format(m.pallets[last])}</td><td colspan="3" class="gl"></td></tr></tfoot></table></div>
       <div class="notes"><p><b class="lead">Как считается.</b> По выбранной паллете — предел груза ${pcs(p.pal_kg)} кг и ${pcs(p.pal_h)} мм по высоте. Правый блок — справка: сколько встало бы на другой тип при тех же пределах, в расчёт он не идёт. Большая паллета не всегда вмещает больше: слой на ней тяжелее, и по весу проходит меньше слоёв.</p>
       <p><b class="lead">Какую паллету брать.</b> Для сетей — европаллету 1200 × 800: это стандарт приёмки распределительных центров в России. Американская (она же финская) 1200 × 1000 вмещает больше, но её принимают не везде.</p>
       <p><b class="lead">Где что меняется.</b> Размеры, вес бутылок и число штук в упаковке — на вкладке «Бутылка и упаковка». Предел веса груза — ниже: поставьте грузоподъёмность своего штабелёра. 100 оборотных паллет для своего склада уже есть во «Вложениях» — здесь считаются паллеты, которые уезжают к покупателю.</p></div>
@@ -836,7 +845,7 @@
   function render() { renderHeader(); renderScore(); renderTimeline(); renderTabs(); }
 
   /* ---------- ввод ---------- */
-  const LIST = { staff: 'staff', capex: 'capex', batch: 'batches', plan: 'plan' };
+  const LIST = { staff: 'staff', capex: 'capex', batch: 'batches', plan: 'plan', plan2: 'plan2' };
   const FLD = { type: 'тип', cat: 'раздел', start: 'штук на старте', name: 'название', group: 'группа', salary: 'оклад', from: 'работает с', to: 'работает по', amount: 'сумма', month: 'месяц', day: 'день оплаты', reserve: 'резерв', qty: 'штук', l: 'литров в сутки', price: 'цена', liters: 'план, л в месяц', moq: 'партия', lead: 'заказ за месяцев', first: 'первый заказ', ship: 'транспорт партии' };
   /* порядок строк вложений внутри раздела: тянем за «шашечки» или стрелками с клавиатуры */
   function moveCapex(id, to) { const s = st.s, it = s.capex.find(x => x.id === id); if (!it) return; const cat = it.cat || 'Прочее', sc0 = s.utypes.reduce((a, t) => a + (+t.start || 0) * (+t.price || 0), 0), vis = x => (x.cat || 'Прочее') === cat && !(x.auto && sc0 === 0), list = s.capex.filter(vis), from = list.indexOf(it);
@@ -867,7 +876,7 @@
     const a = b.split(':'), kind = a[0], id = a[1], field = a[2], f = t.dataset.fmt || 'txt', s = st.s;
     if (kind === 'capex' && field === 'cat') cxOpen.add(t.value);
     let v = t.type === 'checkbox' ? t.checked : (f === 'txt' || f === 'group') ? t.value.trim() : parse(t.value, f);
-    if ((kind === 'contrib' || (kind === 'p' && /^rr\d\d$/.test(id))) && t.value.trim() === '') v = 0; // пустое поле: взноса нет, цена на полке не задана
+    if ((kind === 'contrib' || (kind === 'p' && /^p?rr\d\d$/.test(id))) && t.value.trim() === '') v = 0; // пустое поле: взноса нет, цена на полке не задана
     if (kind === 'lev') { if (v === null) { rerender(); return; } st.lev = st.lev || {}; st.lev[id] = v; persist(); clearTimeout(levT); levT = setTimeout(() => { if (st.tab === 'levers') rerender(); }, 220); return; }
     if (v === null || v === '') { toast('Здесь нужно значение'); rerender(); return; }
     if (typeof v === 'number' && v < 0 && !(kind === 'p' && /idx/.test(id))) { toast('Отрицательные значения не подходят'); rerender(); return; }
@@ -878,7 +887,7 @@
     const it = s[LIST[kind]].find(x => x.id === id); if (!it) return; const old = it[field];
     if (field === 'day') v = clamp(v, 1, 28); if (field === 'from' && v > it.to) v = it.to; if (field === 'to' && v < it.from) v = it.from;
     if (old === v) { rerender(); return; }
-    const who = kind === 'staff' ? (it.name || 'Сотрудник') : kind === 'capex' ? '«' + it.name + '»' : kind === 'batch' ? 'Партия ' + tOf(s, it.type).name + ' ×' + it.qty : 'План продаж с ' + mLabel(it.month), dz = x => field === 'type' ? tOf(s, x).name : disp(x, f);
+    const who = kind === 'staff' ? (it.name || 'Сотрудник') : kind === 'capex' ? '«' + it.name + '»' : kind === 'batch' ? 'Партия ' + tOf(s, it.type).name + ' ×' + it.qty : (kind === 'plan2' ? 'План продаж ПЭТ с ' : 'План продаж с ') + mLabel(it.month), dz = x => field === 'type' ? tOf(s, x).name : disp(x, f);
     act(field === 'name' ? `Переименовано: ${old} → ${v}` : `${who}, ${FLD[field]}: ${dz(old)} → ${dz(v)}`, () => { it[field] = v; });
   });
   function loadScn(val) { if (val.indexOf('web:') === 0) { openWeb(val.slice(4)); return; } const pub = val.indexOf('pub:') === 0, name = val.replace(/^(pub|my):/, ''), src = name === 'База' && !pub && val === 'База' ? BASE_S : pub ? shared[name] : st.saved[name]; if (!src) return;
@@ -913,7 +922,7 @@
     const fOn = BT.map((b, i) => i).filter(i => +p['sh' + BT[i][0]] > 0), fl = fOn.map(i => BT[i][1].replace(' л', '')).join(' / ') + ' л'; // форматы, которые продаются
     const units = s.utypes.filter(t => +t.start > 0).map(t => t.start + ' × ' + t.name), bought = s.batches.reduce((q, b) => q + (+b.qty || 0), 0);
     const assume = [
-      { title: 'Продукт и цены', col: 0, rows: [['Тара', dvP('glass', p.glass ? 1 : 0)], ['Доли по литрам: ' + fl, fOn.map(i => pc0(+p['sh' + BT[i][0]])).join(' / ')], ['Цена с завода с НДС: ' + fl, fOn.map(i => nf0.format(+p['p' + BT[i][0]])).join(' / ') + ' ₽'], ['Материалы на бутылку: ' + fl, fOn.map(i => r1(c.m[i])).join(' / ') + ' ₽']] },
+      { title: 'Продукт и цены', col: 0, rows: [['Тара', S.mixOn(p) ? 'Стекло, с ' + mLabel(p.pet_m) + ' ещё и ПЭТ' : dvP('glass', p.glass ? 1 : 0)], ['Доли по литрам: ' + fl, fOn.map(i => pc0(+p['sh' + BT[i][0]])).join(' / ')], ['Цена с завода с НДС: ' + fl, fOn.map(i => nf0.format(+p['p' + BT[i][0]])).join(' / ') + ' ₽'], ['Материалы на бутылку: ' + fl, fOn.map(i => r1(c.m[i])).join(' / ') + ' ₽']] },
       { title: 'Производство', col: 1, rows: [['Установки очистки на старте', units.join(', ') || 'нет'], ['Докупка установок', bought ? bought + ' шт., ' + s.batches.length + ' ' + plur(s.batches.length, 'партия', 'партии', 'партий') : 'не планируется'], ['Мощность очистки в ' + ENDL, pcs(m.cap_l[N - 1]) + ' л в месяц'], ['Линия розлива', pcs(p.bph) + ' бутылок в час, ' + p.hours + ' ч × ' + p.shifts + ' ' + plur(p.shifts, 'смена', 'смены', 'смен')], ['Наибольшая загрузка линии', pc0(k.maxUtil)]] },
       { title: 'Продажи', col: 0, rows: [['Первый месяц продаж', mLabel(p.start_m)], ['План продаж в ' + ENDL, pcs(m.plan_l[N - 1]) + ' л в месяц'], ['Продаём от плана', pc0(p.caution)], ['Оплата покупателей', pc0(p.defer) + ' выручки приходит в следующем месяце']] },
       { title: 'Расходы', col: 1, rows: [['Штат', 'до ' + k.headMax + ' ' + plur(k.headMax, 'человека', 'человек', 'человек') + ', ФОТ ' + mln(m.staff[N - 1]) + ' в месяц'], ['Аренда', rub(p.rent) + ' в месяц'], ['Логистика и бонусы сетям', dvP('logist', p.logist) + ' выручки'], ['Маркетинг', dvP('mkt_pct', p.mkt_pct) + ' выручки и ' + mln(p.mkt_launch) + ' на запуск']] },
@@ -968,7 +977,10 @@
       case 'pusel': PU.sel = a[1]; focusId = 'pu-sel-' + a[1]; rerenderTab(); break;
       case 'putbl': PU.tbl = !PU.tbl; focusId = 'pu-tbl'; rerenderTab(); break;
       case 'gocx': st.tab = 'capex'; ui.last.prod = 'capex'; saveUi(); cxOpen.add('Установки очистки'); persist(); reveal = 'cx:Установки очистки'; renderTabs(); reveal = null; tabTop(); break;
-      case 'tara': { const v = +a[1] ? 1 : 0; if ((s.p.glass ? 1 : 0) === v) break; act('Тара: ' + dvP('glass', s.p.glass ? 1 : 0) + ' → ' + dvP('glass', v), z => { z.p.glass = v; }); break; }
+      case 'tara': { const v = +a[1] === 2 ? 2 : +a[1] ? 1 : 0, cur = s.p.glass ? (S.mixOn(s.p) ? 2 : 1) : 0, NM = ['ПЭТ-бутылка', 'Стеклянная бутылка', 'Стекло + ПЭТ']; if (cur === v) break; TV = 'g'; focusId = 'tara-' + v;
+        act('Тара: ' + NM[cur] + ' → ' + NM[v], z => { z.p.glass = v ? 1 : 0; z.p.mix = v === 2 ? 1 : 0; if (v === 2 && !(z.plan2 && z.plan2.length)) z.plan2 = [{ id: newId(), month: Math.max(z.p.pet_m, z.p.start_m), liters: 0 }]; }); break; }
+      case 'tv': TV = a[1] === 'p' ? 'p' : 'g'; focusId = 'tv-' + TV; rerenderTab(); break;
+      case 'gopet': TV = 'p'; st.tab = 'sales'; ui.last.sales = 'sales'; saveUi(); persist(); renderTabs(); tabTop(); break;
       case 'info': { const tb = st.tab; if (infoOpen.has(tb)) closeThen($('panel').querySelectorAll('.intro .more'), () => { infoOpen.delete(tb); if (st.tab === tb) renderTabs(); }); else { infoOpen.add(tb); reveal = 'info'; renderTabs(); reveal = null; } break; }
       case 'cx': { const cat = capCats(s)[+a[1]]; if (!cat || e.target.closest('input,select')) break;
         if (cxOpen.has(cat)) closeThen(t.parentNode.querySelectorAll('tr.sub'), () => { cxOpen.delete(cat); if (st.tab === 'capex') renderTabs(); }); else { cxOpen.add(cat); reveal = 'cx:' + cat; renderTabs(); reveal = null; } break; }
@@ -1018,10 +1030,11 @@
         if (a[1] === 'capex') { const cat = (a[2] !== undefined && capCats(s)[+a[2]]) || 'Прочее', nid = newId(); cxOpen.add(cat); focusId = 'cx-' + nid + '-name';
           act(`Добавлена строка вложений в раздел «${cat}» (сумма пока 0)`, () => { s.capex.push({ id: nid, cat, name: 'Новая строка', amount: 0, month: 2, day: 10, reserve: true, auto: null }); }); }
         if (a[1] === 'batch') { const u = tOf(s, a[2]); act('Добавлена партия: 10 × ' + u.name + ', запуск ' + mLabel(10), () => { s.batches.push({ id: newId(), type: a[2], qty: 10, month: 10 }); }); }
+        if (a[1] === 'plan2') { const arr = s.plan2 || [], last = arr.slice().sort((x, y) => y.month - x.month)[0], mo = last ? Math.min(N, last.month + 6) : Math.max(s.p.pet_m, s.p.start_m), lit = last ? last.liters : 0; act('Добавлен уровень плана продаж ПЭТ с ' + mLabel(mo), z => { (z.plan2 = z.plan2 || []).push({ id: newId(), month: mo, liters: lit }); }); }
         if (a[1] === 'plan') { const last = s.plan.slice().sort((x, y) => y.month - x.month)[0], mo = Math.min(N, last.month + 6); act('Добавлен уровень плана продаж с ' + mLabel(mo), () => { s.plan.push({ id: newId(), month: mo, liters: last.liters }); }); }
         break;
       case 'del': { const arr = s[LIST[a[1]]], it = arr.find(x => x.id === a[2]); if (!it) break;
-        const txt = a[1] === 'staff' ? 'Убран сотрудник: ' + it.name + ', ' + rub(it.salary) : a[1] === 'capex' ? 'Убрана покупка «' + it.name + '», ' + rub(it.amount) : a[1] === 'batch' ? 'Убрана партия ' + tOf(s, it.type).name + ' ×' + it.qty + ' (' + mLabel(it.month) + ')' : 'Убран уровень плана продаж с ' + mLabel(it.month);
+        const txt = a[1] === 'staff' ? 'Убран сотрудник: ' + it.name + ', ' + rub(it.salary) : a[1] === 'capex' ? 'Убрана покупка «' + it.name + '», ' + rub(it.amount) : a[1] === 'batch' ? 'Убрана партия ' + tOf(s, it.type).name + ' ×' + it.qty + ' (' + mLabel(it.month) + ')' : 'Убран уровень плана продаж ' + (a[1] === 'plan2' ? 'ПЭТ ' : '') + 'с ' + mLabel(it.month);
         act(txt, () => { arr.splice(arr.indexOf(it), 1); }); break; }
       case 'copypub': { const i = $('puburl'); selText(i); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(pubUrl).then(() => toast('Ссылка скопирована'), () => toast('Выделите ссылку и скопируйте')); break; }
     }

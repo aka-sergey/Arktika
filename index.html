@@ -345,6 +345,14 @@ svg.chart{display:block;width:100%;min-width:640px;height:auto} svg.chart text{f
 .pwr .t em{position:absolute;top:1px;font-style:normal;font-size:12.5px;color:var(--muted);white-space:nowrap} .pwr .v{text-align:right;font:500 13.5px var(--mono);color:var(--muted);white-space:nowrap} .pwr.tot .v{color:var(--ink);font-weight:600}
 @media (max-width:640px){ .pwr{grid-template-columns:112px minmax(0,1fr) 58px;gap:8px;font-size:13px} .pwr .t em{display:none} .pwr .v{font-size:12.5px} }
 table.put{max-width:920px} table.put td.r{white-space:nowrap} table.put tr.sum td{font-weight:600;border-top:1px solid var(--field-line)} table.put tfoot tr.sub td{font-weight:400;color:var(--muted);border-top:0;padding-top:0}
+/* ===== две тары: стекло + ПЭТ ===== */
+.tvsw{align-items:center;gap:8px 12px} .tvsw .seg button{padding:8px 13px;font-size:14px}
+.tarasw .in{flex:0 1 auto;min-width:0} .tarasw .seg,.tvsw .seg{flex-wrap:wrap;max-width:100%} .tvsw .seg{min-width:0} .petm{flex-wrap:wrap}
+@media (max-width:640px){ .tarasw .seg button,.tvsw .seg button{padding-left:10px;padding-right:10px;flex:1 1 auto} }
+.petm{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);white-space:nowrap} .petm .in select{min-width:118px}
+.alert span{min-width:0} .alert .lnk{white-space:normal;text-align:left;margin-left:0} @media (max-width:640px){ #panel .alert{flex-wrap:wrap;gap:2px 10px} }
+.tvsw .tnote{flex:0 1 auto}
+.pbars.wide .pbrow{grid-template-columns:116px minmax(0,1fr) 168px} .pbars.wide .pbrow>b{font-size:14.5px} @container (max-width:640px){ .pbars.wide .pbrow{grid-template-columns:96px minmax(0,1fr)} .pbars.wide .pbrow>b{font-size:13px} }
 
 </style>
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('vodaGame.theme')==='dark'?'dark':'light')}catch(e){document.documentElement.setAttribute('data-theme','light')}</script>
@@ -827,6 +835,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         pallet_price: 450, stretch_per: 0.35, stretch_price: 300,
         // тара: 0 — ПЭТ (преформа + выдув), 1 — стекло (готовая бутылка). Цены и вес стекла — оценки, уточнить у поставщика
         glass: 0, tray: 0,
+        /* две тары сразу: mix = 1 (и glass = 1) — стекло с первого месяца продаж, ПЭТ добавляется с месяца pet_m. У ПЭТ свои доли по объёмам (psh), отпускные цены (pp),
+           цены на полке (prr) и свой план продаж в литрах — список plan2. Пока mix = 0, ничего из этого в расчёте не участвует */
+        mix: 0, pet_m: 13, psh03: 0, psh05: 0.6, psh07: 0, psh10: 0.4, pp03: 50, pp05: 70, pp07: 90, pp10: 110, prr03: 0, prr05: 0, prr07: 0, prr10: 0,
         gb03: 14, gb05: 17, gb07: 21.24, gb10: 30, gw03: 220, gw05: 300, gw07: 400, gw10: 520, gcap: 3.5,
         gd03: 60, gh03: 170, gpk03: 12, gd05: 65, gh05: 215, gpk05: 12, gd07: 82, gh07: 232, gpk07: 6, gd10: 82, gh10: 270, gpk10: 6
       },
@@ -878,6 +889,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       ].map(a => ({ id: id(), cat: a[0], name: a[1], amount: a[2], month: a[3], day: a[4], reserve: a[5], auto: a[6] || null })),
       batches: [],
       plan: [{ id: id(), month: 1, liters: 25650 }],
+      plan2: [], // план продаж ПЭТ, когда тары две
       mats: [
         { key: 'cap', name: 'Крышки', unit: 'шт', moq: 60000, lead: 3, first: 2, ship: 0, arrive1: 3 },
         { key: 'pf', name: 'Преформы', unit: 'шт', moq: 60000, lead: 1, first: 3, ship: 0, arrive1: 0 },
@@ -894,10 +906,19 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   /* форматы бутылки: ключ параметров, литров в бутылке, подпись. Порядок — по объёму; на нём держатся все массивы «по форматам» (цены, паллеты, продажи).
      Формат с долей 0 % в расчёте не участвует: бутылок, материалов, паллет и выручки по нему нет */
   const FMT = [['03', 0.3, '0,3 л'], ['05', 0.5, '0,5 л'], ['07', 0.75, '0,75 л'], ['10', 1, '1,0 л']];
-  const shOf = p => FMT.map(f => +p['sh' + f[0]] || 0); // доли литров по форматам
-  const perL = (p, a) => FMT.reduce((q, f, i) => q + (+p['sh' + f[0]] || 0) / f[1] * (a ? a[i] : 1), 0); // сумма по форматам: бутылок на литр (или × величина на бутылку)
-  const matOn = (p, key) => (key === 'cap' || key === 'pf') ? !p.glass : (key === 'gb' || key === 'gcap') ? !!p.glass : true; // какие материалы расходуются при выбранной таре
-  const tara = (p, k, t) => +p[(p.glass ? 'g' : '') + k + t] || 0; // размер, высота, штук в упаковке, вес — по выбранной таре
+  const shOf = (p, pre) => FMT.map(f => +p[(pre || 'sh') + f[0]] || 0); // доли литров по форматам (pre = 'psh' — доли ПЭТ, когда тары две)
+  const perL = (p, a, pre) => FMT.reduce((q, f, i) => q + (+p[(pre || 'sh') + f[0]] || 0) / f[1] * (a ? a[i] : 1), 0); // сумма по форматам: бутылок на литр (или × величина на бутылку)
+  const mixOn = p => !!(+p.mix && +p.glass); // тары две: стекло и ПЭТ
+  const matOn = (p, key) => (key === 'cap' || key === 'pf') ? (!p.glass || mixOn(p)) : (key === 'gb' || key === 'gcap') ? !!p.glass : true; // какие материалы расходуются при выбранной таре
+  const tara = (p, k, t, G) => +p[((G === undefined ? p.glass : G) ? 'g' : '') + k + t] || 0; // размер, высота, штук в упаковке — по выбранной таре (G задан — по указанной: 1 стекло, 0 ПЭТ)
+  /* вторая тара — ПЭТ рядом со стеклом: свои цены бутылки и крышки, упаковка, паллеты и доли */
+  function petSet(p) {
+    const bpl = perL(p, null, 'psh'), cap = p.cap_usd * p.usd * (1 + p.cap_vat), bt = FMT.map(f => (+p['w' + f[0]] || 0) / 1000 * p.pf_kg);
+    const tray = FMT.map(f => { const pk = tara(p, 'pk', f[0], 0); return pk > 0 ? (+p.tray || 0) / pk : 0; }), lab = (+p.label || 0) + (+p.chz || 0);
+    const m = bt.map((x, i) => x + cap + lab + p.pack + tray[i]), pal = pallet(p, 0), sh = shOf(p, 'psh');
+    const palPerL = pal.reduce((a, x, i) => a + (x.bottles > 0 ? sh[i] / FMT[i][1] / x.bottles : 0), 0);
+    return { glass: 0, bpl, bt, capA: cap, tray, m, pal, palPerL, sh, btAvg: bpl ? perL(p, bt, 'psh') / bpl : 0 };
+  }
   function prices(p) {
     const G = p.glass ? 1 : 0, bpl = perL(p);
     const cap = p.cap_usd * p.usd * (1 + p.cap_vat);
@@ -909,13 +930,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     const m = bt.map((x, i) => x + capA + lab + p.pack + tray[i]);
     const pal = pallet(p), sh = shOf(p);
     const palPerL = pal.reduce((a, x, i) => a + (x.bottles > 0 ? sh[i] / FMT[i][1] / x.bottles : 0), 0); // паллет на литр разлитой воды
-    return { glass: G, bpl, cap, pf, pfAvg, gb, gbAvg, bt, capA, tray, m, pal, palPerL, mat: { cap: cap, pf: pfAvg, gb: gbAvg, gcap: +p.gcap || 0, label: lab, pallet: p.pallet_price, stretch: p.stretch_price } };
+    const MX = mixOn(p), pet = MX ? petSet(p) : null; // при двух тарах преформа закупается по средней цене бутылок ПЭТ
+    return { glass: G, mix: MX, pet, sh, bpl, cap, pf, pfAvg, gb, gbAvg, bt, capA, tray, m, pal, palPerL, mat: { cap: cap, pf: MX ? pet.btAvg : pfAvg, gb: gbAvg, gcap: +p.gcap || 0, label: lab, pallet: p.pallet_price, stretch: p.stretch_price } };
   }
   const PACK = { 6: 3, 8: 4, 12: 4, 20: 5, 24: 6 }; // бутылок в упаковке -> бутылок в ряду
-  function pallet(p) { // сколько бутылок встаёт на паллету: упаковки в слое x слоёв (по высоте и по весу)
-    const L = 1200, W = p.pal_w;
+  function pallet(p, G) { // сколько бутылок встаёт на паллету: упаковки в слое x слоёв (по высоте и по весу)
+    const L = 1200, W = p.pal_w; if (G === undefined) G = p.glass;
     return FMT.map(a => {
-      const d = tara(p, 'd', a[0]), h = tara(p, 'h', a[0]), pk = tara(p, 'pk', a[0]), wt = +p[(p.glass ? 'gw' : 'w') + a[0]] || 0, pc = PACK[pk] || 4, prw = pk / pc, x = pc * d, y = prw * d;
+      const d = tara(p, 'd', a[0], G), h = tara(p, 'h', a[0], G), pk = tara(p, 'pk', a[0], G), wt = +p[(G ? 'gw' : 'w') + a[0]] || 0, pc = PACK[pk] || 4, prw = pk / pc, x = pc * d, y = prw * d;
       const packs = (x > 0 && y > 0) ? Math.max(Math.floor(L / x) * Math.floor(W / y), Math.floor(L / y) * Math.floor(W / x)) : 0, perLayer = packs * pk, kg1 = a[1] + wt / 1000;
       const byH = h > 0 ? Math.floor(p.pal_h / h) : 0, byKg = perLayer > 0 ? Math.floor(p.pal_kg / (perLayer * kg1)) : 0, layers = Math.max(0, Math.min(byH, byKg));
       return { packs, perLayer, byH, byKg, layers, bottles: perLayer * layers, kg: perLayer * layers * kg1, kg1, layerKg: perLayer * kg1, pc, pr: prw };
@@ -935,6 +957,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     const p = s.p, pr = prices(p), bpl = pr.bpl;
     const Z = () => new Array(N).fill(0);
     const keys = ['startL', 'pallets', 'newL', 'cap_l', 'plan_l', 'prod_l', 'sold_l', 'fg_l', 'lost_l', 'line_util', 'b03', 'b05', 'b07', 'b10', 'bottles', 'prod_b', 'use_pcs',
+      'plan1_l', 'prod1_l', 'sold1_l', 'fg1_l', 'plan2_l', 'prod2_l', 'sold2_l', 'fg2_l', 'q03', 'q05', 'q07', 'q10', 'use2_pcs', // две тары: 1 — стекло, 2 — ПЭТ; q — проданные бутылки ПЭТ
+     
       'rev', 'receipts', 'rec_ytd', 'osn', 'vat_rate', 'vat', 'vat_in', 'rev_net', 'materials', 'energy', 'staff', 'rent', 'maint', 'other', 'mkt', 'logist', 'returns', 'opex', 'ebitda', 'usn', 'profit',
       'capex_sched', 'new_pay', 'contingency', 'capex', 'wc_pay', 'wc_use', 'wc', 'wc_cum', 'cf', 'cum_cf', 'contrib', 'reserve', 'fixed', 'need', 'payout', 'cash', 'inv_cum', 'headcount'];
     const m = {}; keys.forEach(k => m[k] = Z());
@@ -942,13 +966,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     const idxc = i => idxC(p, i), idxp = i => idxP(p, i);
     const lineCapB = p.bph * p.hours * p.shifts * p.wdays * p.eff, lineCapL = bpl ? lineCapB / bpl : 0;
     const plan = s.plan.slice().sort((a, b) => a.month - b.month);
+    const MX = pr.mix, pt = pr.pet, bpl2 = MX ? pt.bpl : 0, plan2 = MX ? (s.plan2 || []).slice().sort((a, b) => a.month - b.month) : [];
     const UT = {}; s.utypes.forEach(t => { UT[t.id] = t; });
     const startCost = s.utypes.reduce((a, t) => a + (+t.start || 0) * (+t.price || 0), 0), startL = s.utypes.reduce((a, t) => a + (+t.start || 0) * (+t.l || 0), 0);
     const bL = b => (UT[b.type] ? +UT[b.type].l : 0) || 0, bP = b => (UT[b.type] ? +UT[b.type].price : 0) || 0;
     const capexAmt = c => c.auto === 'units0' ? startCost * 0.5 : (+c.amount || 0);
     const cnt = {}; s.utypes.forEach(t => { cnt[t.id] = Z(); });
     // --- 1. мощность, производство, продажи, склад готовой продукции
-    let fg = 0;
+    let fg = 0, fg2 = 0;
     for (let i = 1; i <= N; i++) {
       const k = i - 1;
       m.startL[k] = i >= p.start_m ? startL : 0;
@@ -958,6 +983,25 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       let base = 0; plan.forEach(st => { if (st.month <= i) base = +st.liters || 0; });
       const st = p.start_m, ramp = i < st ? 0 : i === st ? p.ramp1 * p.first_share : i === st + 1 ? p.ramp2 : i === st + 2 ? p.ramp3 : 1;
       m.plan_l[k] = base * ramp * p.caution;
+      if (MX) { /* две тары. Вода и линия общие: если на оба плана не хватает воды или линия не успевает, обе тары урезаются в одной пропорции.
+                   ПЭТ продаётся с месяца pet_m (и не раньше старта продаж), без разгона: его разгон задаётся уровнями плана */
+        let base2 = 0; plan2.forEach(z => { if (z.month <= i) base2 = +z.liters || 0; });
+        const pl1 = m.plan_l[k], pl2 = (i >= p.pet_m && i >= st) ? base2 * p.caution : 0;
+        const w1 = Math.max(0, pl1 * (1 + p.fg_days / 30) - fg), w2 = Math.max(0, pl2 * (1 + p.fg_days / 30) - fg2), W = w1 + w2;
+        const kw = W > 0 ? Math.min(m.cap_l[k], W) / W : 0, bw = (w1 * bpl + w2 * bpl2) * kw; // бутылок к розливу после ограничения по воде
+        m.line_util[k] = lineCapB ? bw / lineCapB : 0;
+        const kl = bw > lineCapB ? lineCapB / bw : 1, pd1 = w1 * kw * kl, pd2 = w2 * kw * kl;
+        const sd1 = Math.min(pl1, fg + pd1), sd2 = Math.min(pl2, fg2 + pd2);
+        fg = fg + pd1 - sd1; fg2 = fg2 + pd2 - sd2;
+        m.plan1_l[k] = pl1; m.plan2_l[k] = pl2; m.prod1_l[k] = pd1; m.prod2_l[k] = pd2; m.sold1_l[k] = sd1; m.sold2_l[k] = sd2; m.fg1_l[k] = fg; m.fg2_l[k] = fg2;
+        m.plan_l[k] = pl1 + pl2; m.prod_l[k] = pd1 + pd2; m.sold_l[k] = sd1 + sd2; m.lost_l[k] = m.plan_l[k] - m.sold_l[k]; m.fg_l[k] = fg + fg2;
+        FMT.forEach(f => { m['b' + f[0]][k] = sd1 * (+p['sh' + f[0]] || 0) / f[1]; m['q' + f[0]][k] = sd2 * (+p['psh' + f[0]] || 0) / f[1]; });
+        m.bottles[k] = FMT.reduce((q, f) => q + m['b' + f[0]][k] + m['q' + f[0]][k], 0);
+        m.prod_b[k] = pd1 * bpl + pd2 * bpl2; m.use_pcs[k] = pd1 * bpl / (1 - p.waste); m.use2_pcs[k] = pd2 * bpl2 / (1 - p.waste); // use_pcs — комплекты стекла, use2_pcs — ПЭТ
+        m.pallets[k] = pd1 * pr.palPerL + pd2 * pt.palPerL;
+        m.rev[k] = FMT.reduce((q, f) => q + m['b' + f[0]][k] * (+p['p' + f[0]] || 0) + m['q' + f[0]][k] * (+p['pp' + f[0]] || 0), 0) * idxp(i);
+        continue;
+      }
       const want = Math.max(0, m.plan_l[k] * (1 + p.fg_days / 30) - fg);
       const wantCap = Math.min(m.cap_l[k], want);
       m.line_util[k] = lineCapB ? wantCap * bpl / lineCapB : 0;
@@ -970,10 +1014,19 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       m.prod_b[k] = m.prod_l[k] * bpl; m.use_pcs[k] = m.prod_b[k] / (1 - p.waste); m.pallets[k] = m.prod_l[k] * pr.palPerL;
       m.rev[k] = FMT.reduce((q, f) => q + m['b' + f[0]][k] * (+p['p' + f[0]] || 0), 0) * idxp(i);
     }
+    /* Стресс-тест задаёт цены БЕЗ НДС (их определяет цена на полке и маржа канала), а НДС ложится сверху по ставке месяца: 0, 5, 7 или 22 %.
+       Ставка зависит от поступлений, поступления — от выручки с НДС, поэтому идём по месяцам тем же правилом, что и основной расчёт ниже. В обычных сценариях p.net нет */
+    if (+p.net) { let pv = 0, ytd0 = 0, osn0 = false; const ry = {};
+      for (let i = 1; i <= N; i++) { const k = i - 1, yp = (i > 1 && yr(i) === yr(i - 1)) ? ytd0 : 0, py = ry[yr(i) - 1] || 0, net = m.rev[k];
+        const rate = () => osn0 ? p.osn_vat : (i === 1 ? 0 : ((yp > p.vat_thr || py > p.vat_thr) ? ((yp > p.vat7_thr || py > p.vat7_thr) ? p.vat7_rate : p.vat_rate) : 0));
+        let gross = net * (1 + rate()), rec = gross * (1 - p.defer) + pv * p.defer;
+        if (!osn0 && yp + rec > p.usn_lim) { osn0 = true; gross = net * (1 + rate()); rec = gross * (1 - p.defer) + pv * p.defer; }
+        m.rev[k] = gross; pv = gross; ytd0 = yp + rec; ry[yr(i)] = (ry[yr(i)] || 0) + rec; } }
     // --- 2. закупки материалов: заказ покрывает расход на `lead` месяцев вперёд, целыми партиями
     const ord = {}, stockEnd = {}, useBy = {};
     const none = Z();
-    s.mats.forEach(mt => { useBy[mt.key] = mt.key === 'pallet' ? m.pallets : mt.key === 'stretch' ? m.pallets.map(x => x * p.stretch_per) : matOn(p, mt.key) ? m.use_pcs : none; });
+    const useAll = MX ? m.use_pcs.map((x, q) => x + m.use2_pcs[q]) : m.use_pcs; // этикетки идут на обе тары
+    s.mats.forEach(mt => { useBy[mt.key] = mt.key === 'pallet' ? m.pallets : mt.key === 'stretch' ? m.pallets.map(x => x * p.stretch_per) : (MX && (mt.key === 'cap' || mt.key === 'pf')) ? m.use2_pcs : (MX && mt.key !== 'gb' && mt.key !== 'gcap') ? useAll : matOn(p, mt.key) ? m.use_pcs : none; });
     s.mats.forEach(mt => { const U = useBy[mt.key];
       const o = Z(); let sum = 0, cum = 0; const se = Z();
       for (let i = 1; i <= N; i++) {
@@ -1001,7 +1054,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       const prevY = recYear[yr(i) - 1] || 0;
       m.vat_rate[k] = osn ? p.osn_vat : (i === 1 ? 0 : ((ytdPrev > p.vat_thr || prevY > p.vat_thr) ? ((ytdPrev > p.vat7_thr || prevY > p.vat7_thr) ? p.vat7_rate : p.vat_rate) : 0));
       m.vat[k] = m.rev[k] * m.vat_rate[k] / (1 + m.vat_rate[k]); m.rev_net[k] = m.rev[k] - m.vat[k];
-      const pbm = FMT.reduce((q, f, j) => q + m.prod_l[k] * (+p['sh' + f[0]] || 0) / f[1] * pr.m[j], 0); // разлитые бутылки × материалы на бутылку, по форматам
+      const pbm = MX ? FMT.reduce((q, f, j) => q + m.prod1_l[k] * (+p['sh' + f[0]] || 0) / f[1] * pr.m[j] + m.prod2_l[k] * (+p['psh' + f[0]] || 0) / f[1] * pt.m[j], 0)
+        : FMT.reduce((q, f, j) => q + m.prod_l[k] * (+p['sh' + f[0]] || 0) / f[1] * pr.m[j], 0); // разлитые бутылки × материалы на бутылку, по форматам
       m.materials[k] = pbm / (1 - p.waste) * ic + (i === p.pilots_m ? p.pilots : 0) + m.pallets[k] * (p.pallet_price + p.stretch_per * p.stretch_price) * ic;
       m.energy[k] = m.cap_l[k] * p.energy * ic;
       let fot = 0, hc = 0; s.staff.forEach(e => { if (i >= e.from && i <= e.to) { fot += +e.salary || 0; hc++; } });
@@ -1053,6 +1107,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     }
     { let c = 0; for (let x = 0; x < DAYS; x++) { c += flow[x]; d.cash[x] = c; } }
     for (let i = 1; i <= N; i++) { const k = i - 1, mm = MONTHS[k], f0 = k ? m.fg_l[k - 1] : 0; for (let x = 0; x < mm.nd; x++) d.fg[mm.d0 + x] = (f0 + (m.fg_l[k] - f0) * (x + 1) / mm.nd) * bpl; }
+    if (MX) for (let i = 1; i <= N; i++) { const k = i - 1, mm = MONTHS[k], a0 = k ? m.fg1_l[k - 1] : 0, b0 = k ? m.fg2_l[k - 1] : 0; for (let x = 0; x < mm.nd; x++) { const z = (x + 1) / mm.nd; d.fg[mm.d0 + x] = (a0 + (m.fg1_l[k] - a0) * z) * bpl + (b0 + (m.fg2_l[k] - b0) * z) * bpl2; } }
     const arrivals = [];
     s.mats.forEach(mt => {
       const arr = new Float64Array(DAYS), ordd = new Float64Array(DAYS); let firstDone = false;
@@ -1085,11 +1140,12 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       lastInvM: (() => { let r = 0; for (let q = 0; q < N; q++) if (m.need[q] + m.contrib[q] > 0) r = q + 1; return r; })(),
       cumEnd: m.cum_cf[N - 1], cashEnd: m.cash[N - 1], payout: sum(m.payout), maxUtil: Math.max.apply(null, m.line_util), wcMax: Math.max.apply(null, m.wc_cum),
       opexTotal: sum(m.opex), capexTotal: sum(m.capex), fotTotal: sum(m.staff), headMax: Math.max.apply(null, m.headcount),
-      osnM: firstIdx(q => m.osn[q] > 0), vat7M: firstIdx(q => !m.osn[q] && m.vat_rate[q] > p.vat_rate + 1e-9), lostL: sum(m.lost_l), sharesOk: Math.abs(shOf(p).reduce((q, v) => q + v, 0) - 1) < 1e-4,
+      osnM: firstIdx(q => m.osn[q] > 0), vat7M: firstIdx(q => !m.osn[q] && m.vat_rate[q] > p.vat_rate + 1e-9), lostL: sum(m.lost_l), sharesOk: Math.abs(shOf(p).reduce((q, v) => q + v, 0) - 1) < 1e-4, shares2Ok: !MX || !plan2.some(z => +z.liters > 0) || Math.abs(shOf(p, 'psh').reduce((q, v) => q + v, 0) - 1) < 1e-4,
       cost: pr, lineCapB
     };
     const al = [];
-    if (!k.sharesOk) al.push({ lvl: 'err', day: 0, text: 'Доли 0,3 / 0,5 / 1,0 л в сумме не 100 %' });
+    if (!k.sharesOk) al.push({ lvl: 'err', day: 0, text: MX ? 'Доли бутылок стекла в сумме не 100 %' : 'Доли 0,3 / 0,5 / 1,0 л в сумме не 100 %' });
+    if (!k.shares2Ok) al.push({ lvl: 'err', day: 0, text: 'Доли бутылок ПЭТ в сумме не 100 %' });
     s.mats.forEach(mt => { for (let x = 0; x < DAYS; x++) if (d[mt.key][x] < -0.5) { al.push({ lvl: 'err', day: x, text: mt.name + ' закончились ' + dateOf(x).text + ' — закажите раньше или больше' }); break; } });
     { const q = firstIdx(z => m.line_util[z] > 1.0001); if (q) al.push({ lvl: 'warn', day: dayOf(q, 1), text: 'Линия розлива не успевает с ' + MONTHS[q - 1].label + ' (' + Math.round(k.maxUtil * 100) + ' %) — нужна вторая смена' }); }
     { const q = firstIdx(z => m.lost_l[z] > 1 && z + 1 > p.start_m); if (q) al.push({ lvl: 'warn', day: dayOf(q, 1), text: 'С ' + MONTHS[q - 1].label + ' план продаж выше производства — недопродано ' + Math.round(k.lostL).toLocaleString('ru-RU') + ' л за период' }); }
@@ -1139,42 +1195,87 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
      Как делится: тара — прямо, по ценам формата (с браком); вода и энергия — по литрам; НДС, логистика, возвраты и маркетинг от выручки — по цене;
      люди, аренда, обслуживание, расходы запуска и амортизация — поровну на каждую проданную бутылку; налог — по доле в прибыли до налога.
      Формат с долей 0 % считается условно, «если бы продавали»: в сумме по модели он не участвует. */
+  /* бутылки сценария: формат × тара. Одна тара — четыре бутылки, две — восемь (сначала стекло, потом ПЭТ) */
+  function skus(p) {
+    const MX = mixOn(p), a = FMT.map((f, i) => ({ i, f, id: f[0], mat: p.glass ? 'g' : 'p', pet: false, sk: 'sh' + f[0], pk: 'p' + f[0], rk: 'rr' + f[0], bk: 'b' + f[0] }));
+    if (MX) FMT.forEach((f, i) => a.push({ i, f, id: 'p' + f[0], mat: 'p', pet: true, sk: 'psh' + f[0], pk: 'pp' + f[0], rk: 'prr' + f[0], bk: 'q' + f[0] }));
+    return a;
+  }
   function unit(s, res, a, b) {
-    const p = s.p, m = res.m, pr = res.k.cost, dp = depr(s);
+    const p = s.p, m = res.m, pr = res.k.cost, dp = depr(s), SK = skus(p);
     const sum = x => { let v = 0; for (let i = a; i <= b; i++) v += x[i - 1] || 0; return v; };
-    const B = sum(m.bottles), L = sum(m.sold_l), rev = sum(m.rev), Bi = FMT.map(f => sum(m['b' + f[0]]));
-    let revBase = 0, staffO = 0, staffP = 0, pil = 0, mktPct = 0;
+    const B = sum(m.bottles), L = sum(m.sold_l), rev = sum(m.rev), Bi = SK.map(z => sum(m[z.bk]));
+    let revBase = 0, revIdx = 0, staffO = 0, staffP = 0, pil = 0, mktPct = 0;
     for (let i = a; i <= b; i++) { const k = i - 1, ic = idxC(p, i);
-      revBase += FMT.reduce((q, f) => q + m['b' + f[0]][k] * (+p['p' + f[0]] || 0), 0);
+      { const rb = SK.reduce((q, z) => q + m[z.bk][k] * (+p[z.pk] || 0), 0); revBase += rb; revIdx += rb * idxP(p, i); }
       s.staff.forEach(e => { if (i >= e.from && i <= e.to) { const v = (+e.salary || 0) * p.tax_k * ic; if (e.group === 'office') staffO += v; else staffP += v; } });
       if (i === p.pilots_m) pil += p.pilots; mktPct += m.rev_net[k] * p.mkt_pct; }
-    const ip = revBase > 0 ? rev / revBase : idxP(p, b); // средняя индексация цен за период
+    const ip = revBase > 0 ? rev / revBase : idxP(p, b); // средняя индексация цен за период (в стресс-тесте, где цены без НДС, — вместе с НДС)
+    const ipR = +p.net ? (revBase > 0 ? revIdx / revBase : idxP(p, b)) : ip; // индексация цены на полке
     const w = 1 / (1 - p.waste), palC = p.pallet_price + p.stretch_per * p.stretch_price;
-    const base = FMT.map((f, i) => ({ bottle: pr.bt[i] * w, cap: pr.capA * w, label: (+p.label || 0) * w, chz: (+p.chz || 0) * w, pack: p.pack * w, tray: pr.tray[i] * w, pallet: pr.pal[i].bottles > 0 ? palC / pr.pal[i].bottles : 0 }));
+    const base = SK.map(z => { const c = z.pet ? pr.pet : pr, i = z.i; return { bottle: c.bt[i] * w, cap: c.capA * w, label: (+p.label || 0) * w, chz: (+p.chz || 0) * w, pack: p.pack * w, tray: c.tray[i] * w, pallet: c.pal[i].bottles > 0 ? palC / c.pal[i].bottles : 0 }; });
     const baseT = base.map(x => x.bottle + x.cap + x.label + x.chz + x.pack + x.tray + x.pallet);
     const matBase = Bi.reduce((q, n, i) => q + n * baseT[i], 0), F = matBase > 0 ? (sum(m.materials) - pil) / matBase : idxC(p, b); // индексация затрат и разница «разлито — продано»
     const fixed = x => B > 0 ? x / B : 0, share = x => rev > 0 ? x / rev : 0;
     const vr = m.vat_rate[b - 1], vatK = rev > 0 ? (sum(m.vat) - sum(m.vat_in)) / rev : vr / (1 + vr);
     const enL = L > 0 ? sum(m.energy) / L : 0, logK = rev > 0 ? share(sum(m.logist)) : p.logist, retK = rev > 0 ? share(sum(m.returns)) : p.returns, mkK = rev > 0 ? share(mktPct) : p.mkt_pct * (1 - vr / (1 + vr));
     const fx = { staffP: fixed(staffP), staffO: fixed(staffO), rent: fixed(sum(m.rent)), maint: fixed(sum(m.maint) + sum(m.other) + pil), launch: fixed(sum(m.mkt) - mktPct), dep: fixed(sum(dp.all)) };
-    const fm = FMT.map((f, i) => {
-      const price = (+p['p' + f[0]] || 0) * ip, rrp = (+p['rr' + f[0]] || 0) * ip, vat = price * vatK, net = price - vat;
+    const fm = SK.map((z, i) => { const f = z.f;
+      const price = (+p[z.pk] || 0) * ip, rrp = (+p[z.rk] || 0) * ipR, vat = price * vatK, net = price - vat;
       const tare = {}; Object.keys(base[i]).forEach(q => { tare[q] = base[i][q] * F; }); tare.total = baseT[i] * F;
-      const energy = enL * f[1], logist = price * logK, returns = price * retK, mkt = price * mkK + fx.launch;
+      const energy = enL * f[1], logist = price * logK, returns = price * retK, mktVar = price * mkK, mkt = mktVar + fx.launch;
       const cogs = tare.total + energy + fx.staffP + fx.rent + fx.maint + fx.dep, gross = net - cogs; // производственная себестоимость и валовая прибыль
       const sell = logist + returns + mkt + fx.staffO, ebitda = gross + fx.dep - sell;
-      return { key: f[0], vol: f[1], name: f[2], share: +p['sh' + f[0]] || 0, sold: Bi[i], price, rrp, vat, net, tare, energy, staffP: fx.staffP, staffO: fx.staffO, rent: fx.rent, maint: fx.maint, dep: fx.dep,
-        logist, returns, mkt, cogs, gross, sell, ebitda, cost: cogs + sell };
+      return { key: z.id, fkey: f[0], mat: z.mat, pet: z.pet, pk: z.pk, rk: z.rk, sk: z.sk, vol: f[1], name: f[2], share: +p[z.sk] || 0, sold: Bi[i], price, rrp, vat, net, tare, energy, staffP: fx.staffP, staffO: fx.staffO, rent: fx.rent, maint: fx.maint, dep: fx.dep,
+        logist, returns, mkt, mktVar, cogs, gross, sell, ebitda, cost: cogs + sell };
     });
     const usn = sum(m.usn), wS = fm.reduce((q, x, i) => q + Bi[i] * Math.max(0, x.ebitda), 0);
     fm.forEach(x => { x.tax = wS > 0 ? Math.max(0, x.ebitda) * usn / wS : x.price * share(usn); x.profit = x.ebitda - x.dep - x.tax;
       x.grossPct = x.net > 0 ? x.gross / x.net : 0; x.markup = x.cogs > 0 ? x.gross / x.cogs : 0; x.profitPct = x.price > 0 ? x.profit / x.price : 0;
       x.retail = x.rrp > 0 ? x.rrp - x.price : 0; x.retailPct = x.rrp > 0 && x.price > 0 ? x.retail / x.price : 0; });
     const ebM = sum(m.ebitda), ebU = fm.reduce((q, x, i) => q + Bi[i] * x.ebitda, 0);
-    return { a, b, B, L, rev, ip, F, osn: m.osn[b - 1] > 0, vatRate: vr, fm, dep: dp, depSum: sum(dp.all), ebitdaModel: ebM, ebitdaUnit: ebU, check: ebU - ebM,
+    return { a, b, B, L, rev, ip, ipR, F, tau: wS > 0 ? usn / wS : 0, mix: pr.mix, osn: m.osn[b - 1] > 0, vatRate: vr, fm, dep: dp, depSum: sum(dp.all), ebitdaModel: ebM, ebitdaUnit: ebU, check: ebU - ebM,
       profitUnit: fm.reduce((q, x, i) => q + Bi[i] * x.profit, 0), profitModel: sum(m.profit) - sum(dp.all) };
   }
-  g.Sim = { unit, unitPeriods, depr, investSplit, CAP_MAIN, N, MONTHS, DAYS, MON, dayOf, dateOf, defaults, sim, prices, pallet, PACK, id, matOn, tara, irrOf, idxC, idxP, FMT, shOf };
+
+  /* ===== СТРЕСС-ТЕСТ: обратный счёт от цены на полке =====
+     Вводные o: rr — максимальная цена на полке по бутылкам (ключ — id бутылки из skus), k — уровень цен (1 = максимум), mg и mp — маржа канала для стекла и ПЭТ
+     (доля цены на полке без НДС розницы: сеть, дистрибьютор и бонусы вместе), rvat — НДС розницы, gb — цены стеклянных бутылок, gcap — крышка стекла,
+     pf_kg и pcap — преформа за кг и крышка ПЭТ в рублях, T — за сколько месяцев кейс должен окупиться.
+     Наша цена без НДС = цена на полке ÷ (1 + НДС розницы) × (1 − маржа канала). С этими ценами и ценами тары пересчитывается весь сценарий: объёмы, налоги, оборотные деньги. */
+  const SGB = { '03': 30, '05': 34, '07': 44, '10': 55 };
+  function stressDefaults(s) {
+    const p = s.p, o = { k: 1, T: 36, rvat: 0.22, mg: 0.45, mp: 0.35, gcap: 7, gb: Object.assign({}, SGB), pf_kg: +p.pf_kg || 0, pcap: Math.round(p.cap_usd * p.usd * (1 + p.cap_vat) * 100) / 100, rr: {} };
+    /* цена на полке по умолчанию: заданная в сценарии, а если её нет — та, при которой наша цена равна цене сценария (её НДС считаем по ставке 5 %) */
+    skus(p).forEach(z => { const mgn = z.mat === 'g' ? o.mg : o.mp; o.rr[z.id] = +p[z.rk] > 0 ? +p[z.rk] : Math.round((+p[z.pk] || 0) / (1 + p.vat_rate) * (1 + o.rvat) / (1 - mgn)); });
+    return o;
+  }
+  const stressNet = (o, z, k) => (+o.rr[z.id] || 0) * (k === undefined ? o.k : k) / (1 + o.rvat) * (1 - (z.mat === 'g' ? o.mg : o.mp)); // наша цена без НДС
+  function stressScn(s, o, k) { // сценарий с ценами и тарой стресс-теста
+    const z = JSON.parse(JSON.stringify(s)), p = z.p; delete z.stress;
+    FMT.forEach(f => { if (o.gb && o.gb[f[0]] != null) p['gb' + f[0]] = +o.gb[f[0]] || 0; }); if (o.gcap != null) p.gcap = +o.gcap || 0;
+    if (!p.glass || mixOn(p)) { if (o.pf_kg != null) p.pf_kg = +o.pf_kg || 0; if (o.pcap != null && p.usd > 0) p.cap_usd = (+o.pcap || 0) / (p.usd * (1 + p.cap_vat)); }
+    skus(p).forEach(x => { p[x.pk] = stressNet(o, x, k); p[x.rk] = (+o.rr[x.id] || 0) * (k === undefined ? o.k : k); }); p.net = 1;
+    return z;
+  }
+  function stress(s, o, k) { const z = stressScn(s, o, k), res = sim(z); return { z, res, k: res.k }; }
+  /* минимальный уровень цен на полке (доля от максимальных), при котором условие ok(итоги) выполняется; null — не выполняется даже при ценах впятеро выше */
+  function stressLevel(s, o, ok) {
+    const f = k => ok(sim(stressScn(s, o, k)).k); let lo = 0.02, hi = 5;
+    if (!f(hi)) return null; if (f(lo)) return lo;
+    for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (f(mid)) hi = mid; else lo = mid; }
+    return hi;
+  }
+  function stressLimits(s, o) { const T = Math.max(1, Math.round(+o.T || 36));
+    return { T, kT: stressLevel(s, o, k => k.paybackM > 0 && k.paybackM <= T), k0: stressLevel(s, o, k => k.paybackM > 0) }; } // окупаемость за T месяцев и «проект возвращает вложения за 5 лет»
+  /* цена на полке, при которой чистая прибыль бутылки равна нулю (полная себестоимость с амортизацией и налогом), остальные бутылки — по текущему уровню.
+     Прибыль бутылки линейна по её цене, поэтому порог находится по одной точке: расходы, зависящие от цены, меняются вместе с ней, остальные стоят на месте */
+  function stressZero(u, o) { const out = {};
+    u.fm.forEach(f => { if (!(f.price > 0) || !(f.net > 0)) { out[f.key] = null; return; }
+      const v = f.logist + f.returns + f.mktVar, fix = f.cost - f.dep - v, tau = f.ebitda > 0 ? f.tax / f.ebitda : u.tau;
+      const n0 = (f.dep / Math.max(0.05, 1 - tau) + fix) / Math.max(1e-9, 1 - v / f.net); out[f.key] = f.rrp > 0 ? f.rrp * n0 / f.net / u.ipR : null; });
+    return out; }
+  g.Sim = { stress, stressDefaults, stressScn, stressNet, stressLimits, stressLevel, stressZero, SGB, unit, unitPeriods, depr, skus, mixOn, investSplit, CAP_MAIN, N, MONTHS, DAYS, MON, dayOf, dateOf, defaults, sim, prices, pallet, PACK, id, matOn, tara, irrOf, idxC, idxP, FMT, shOf };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* ===== СПРАВОЧНИК ПАРАМЕТРОВ: подписи, единицы, формат, подсказки (общий для экрана и Excel) ===== */
@@ -1204,10 +1305,20 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       ['p05', 'Цена продажи с завода 0,5 л (с НДС)', '₽', 'int', ''],
       ['p07', 'Цена продажи с завода 0,75 л (с НДС)', '₽', 'int', 'По умолчанию — посередине между 0,5 и 1,0 л'],
       ['p10', 'Цена продажи с завода 1,0 л (с НДС)', '₽', 'int', ''],
+      ['psh03', 'ПЭТ рядом со стеклом. Доля литров в бутылке 0,3 л', 'доля', 'pct', 'Работает, когда тары две: стекло и ПЭТ. Четыре доли ПЭТ в сумме 100 %'],
+      ['psh05', 'ПЭТ рядом со стеклом. Доля литров в бутылке 0,5 л', 'доля', 'pct', ''],
+      ['psh07', 'ПЭТ рядом со стеклом. Доля литров в бутылке 0,75 л', 'доля', 'pct', ''],
+      ['psh10', 'ПЭТ рядом со стеклом. Доля литров в бутылке 1,0 л', 'доля', 'pct', ''],
+      ['pp03', 'ПЭТ рядом со стеклом. Цена продажи с завода 0,3 л (с НДС)', '₽', 'int', ''],
+      ['pp05', 'ПЭТ рядом со стеклом. Цена продажи с завода 0,5 л (с НДС)', '₽', 'int', ''],
+      ['pp07', 'ПЭТ рядом со стеклом. Цена продажи с завода 0,75 л (с НДС)', '₽', 'int', ''],
+      ['pp10', 'ПЭТ рядом со стеклом. Цена продажи с завода 1,0 л (с НДС)', '₽', 'int', ''],
       ['defer', 'Доля выручки, которая приходит в следующем месяце', 'доля', 'pct', 'Отсрочка покупателям'],
       ['fg_days', 'Целевой запас готовой воды на складе', 'дней продаж', 'int', '0 = разливаем ровно под продажи']] },
     { id: 'bottle', title: 'Тара: бутылка, крышка, этикетка, упаковка', items: [
       ['glass', 'Тара', '0 — ПЭТ, 1 — стекло', 'opt', 'ПЭТ выдувается на своей линии из преформы; стекло покупается готовой бутылкой'],
+      ['mix', 'Две тары сразу', '0 — одна тара, 1 — стекло и ПЭТ', 'opt', 'Стартуем со стекла, с выбранного месяца добавляется ПЭТ. Работает, когда тара — стекло'],
+      ['pet_m', 'ПЭТ продаётся с месяца', 'месяц', 'month', 'Только когда тары две'],
       ['usd', 'ПЭТ. Курс доллара', '₽/$', 'dec2', 'Нужен для крышек'],
       ['cap_usd', 'ПЭТ. Крышка: цена поставщика', '$/шт', 'dec3', ''],
       ['cap_vat', 'ПЭТ. Крышка: ввозной НДС', 'доля', 'pct', 'На УСН не возмещается — входит в цену'],
@@ -1286,13 +1397,17 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       ['rr05', 'Цена на полке 0,5 л (рекомендованная розничная)', '₽', 'int', ''],
       ['rr07', 'Цена на полке 0,75 л (рекомендованная розничная)', '₽', 'int', ''],
       ['rr10', 'Цена на полке 1,0 л (рекомендованная розничная)', '₽', 'int', ''],
+      ['prr03', 'ПЭТ рядом со стеклом. Цена на полке 0,3 л', '₽', 'int', ''],
+      ['prr05', 'ПЭТ рядом со стеклом. Цена на полке 0,5 л', '₽', 'int', ''],
+      ['prr07', 'ПЭТ рядом со стеклом. Цена на полке 0,75 л', '₽', 'int', ''],
+      ['prr10', 'ПЭТ рядом со стеклом. Цена на полке 1,0 л', '₽', 'int', ''],
       ['am_eq', 'Оборудование: линии, установки очистки, техника и мебель', 'лет', 'int', 'Всё, что не ремонт и не пресс-формы'],
       ['am_rep', 'Ремонт помещения', 'лет', 'int', ''],
       ['am_mold', 'Пресс-формы', 'лет', 'int', '']] }
   ];
   const SUB = {"k_use": "Установки очистки", "days": "Установки очистки", "lead": "Установки очистки", "bph": "Линия розлива", "hours": "Линия розлива", "shifts": "Линия розлива", "wdays": "Линия розлива", "eff": "Линия розлива", "start_m": "Старт и разгон", "first_share": "Старт и разгон", "ramp1": "Старт и разгон", "ramp2": "Старт и разгон", "ramp3": "Старт и разгон", "caution": "План и деньги от покупателей", "defer": "План и деньги от покупателей", "fg_days": "План и деньги от покупателей", "sh03": "Бутылки", "sh05": "Бутылки", "sh10": "Бутылки", "p03": "Бутылки", "p05": "Бутылки", "p10": "Бутылки", "w03": "Бутылки", "w05": "Бутылки", "w10": "Бутылки", "usd": "Крышка", "cap_usd": "Крышка", "cap_vat": "Крышка", "pf_kg": "Преформа, этикетка, упаковка", "label": "Преформа, этикетка, упаковка", "pack": "Преформа, этикетка, упаковка", "waste": "Преформа, этикетка, упаковка", "energy": "Зависят от объёма и выручки", "logist": "Зависят от объёма и выручки", "returns": "Зависят от объёма и выручки", "mkt_pct": "Зависят от объёма и выручки", "mkt_launch": "Запуск", "mkt_start": "Запуск", "mkt_n": "Запуск", "pilots": "Запуск", "pilots_m": "Запуск", "rent": "Постоянные каждый месяц", "rent_start": "Постоянные каждый месяц", "maint": "Постоянные каждый месяц", "maint_start": "Постоянные каждый месяц", "other": "Постоянные каждый месяц", "tax_k": "Постоянные каждый месяц", "idx_m": "Индексация и резерв", "idx_rep": "Индексация и резерв", "cost_idx": "Индексация и резерв", "price_idx": "Индексация и резерв", "contingency": "Индексация и резерв", "vat_thr": "Налоги", "vat_rate": "Налоги", "usn_rate": "Налоги", "usn_min": "Налоги", "vat7_thr": "Налоги", "usn_lim": "Налоги", "reserve_m": "Деньги инвестора", "payout_on": "Деньги инвестора", "payout_keep": "Деньги инвестора"};
   const PK = [[6, '6 (3 × 2)'], [8, '8 (4 × 2)'], [12, '12 (4 × 3)'], [20, '20 (5 × 4)'], [24, '24 (6 × 4)']];
-  const OPTS = { pal_w: [[800, 'Евро 1200 × 800'], [1000, 'Американская / финская 1200 × 1000']], pk03: PK, pk05: PK, pk10: PK, gpk03: PK, gpk05: PK, gpk10: PK, glass: [[0, 'ПЭТ-бутылка'], [1, 'Стеклянная бутылка']], idx_rep: [[0, 'Один раз'], [1, 'Каждый год']] };
+  const OPTS = { pal_w: [[800, 'Евро 1200 × 800'], [1000, 'Американская / финская 1200 × 1000']], pk03: PK, pk05: PK, pk10: PK, gpk03: PK, gpk05: PK, gpk10: PK, glass: [[0, 'ПЭТ-бутылка'], [1, 'Стеклянная бутылка']], mix: [[0, 'Одна тара'], [1, 'Стекло и ПЭТ вместе']], idx_rep: [[0, 'Один раз'], [1, 'Каждый год']] };
   /* к какой таре относится параметр: на экране показываются только параметры выбранной тары */
   const TARA = {}; ['usd', 'cap_usd', 'cap_vat', 'w03', 'w05', 'w10', 'pf_kg', 'd03', 'h03', 'pk03', 'd05', 'h05', 'pk05', 'd10', 'h10', 'pk10'].forEach(k => { TARA[k] = 'pet'; });
   ['gb03', 'gb05', 'gb10', 'gw03', 'gw05', 'gw10', 'gcap', 'gd03', 'gh03', 'gpk03', 'gd05', 'gh05', 'gpk05', 'gd10', 'gh10', 'gpk10'].forEach(k => { TARA[k] = 'glass'; });
@@ -1302,7 +1417,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   /* формат 0,75 л наследует раздел, тару и список вариантов у 0,5 л */
   ['sh07', 'p07', 'w07', 'gb07', 'gw07', 'd07', 'h07', 'pk07', 'gd07', 'gh07', 'gpk07'].forEach(k => { const q = k.replace('07', '05'); if (SUB[q]) SUB[k] = SUB[q]; if (TARA[q]) TARA[k] = TARA[q]; if (OPTS[q]) OPTS[k] = OPTS[q]; });
   SUB.gcap = 'Крышка'; SUB.pf_kg = 'Преформа'; ['label', 'chz', 'pack', 'tray', 'waste'].forEach(k => { SUB[k] = 'Этикетка, упаковка, брак'; });
-  ['rr03', 'rr05', 'rr07', 'rr10'].forEach(k => { SUB[k] = 'Бутылки'; }); ['am_eq', 'am_rep', 'am_mold'].forEach(k => { SUB[k] = 'Амортизация: на сколько лет делится вложение'; });
+  ['rr03', 'rr05', 'rr07', 'rr10', 'prr03', 'prr05', 'prr07', 'prr10', 'psh03', 'psh05', 'psh07', 'psh10', 'pp03', 'pp05', 'pp07', 'pp10', 'mix', 'pet_m'].forEach(k => { SUB[k] = 'Бутылки'; }); ['am_eq', 'am_rep', 'am_mold'].forEach(k => { SUB[k] = 'Амортизация: на сколько лет делится вложение'; });
   const BY = {}; M.forEach(gr => gr.items.forEach(it => { BY[it[0]] = { key: it[0], label: it[1], unit: it[2], fmt: it[3], hint: it[4], group: gr.id, sub: SUB[it[0]] || gr.title, opts: OPTS[it[0]], tara: TARA[it[0]] || '', short: it[1].replace(/^(ПЭТ|Стекло)\. /, '') }; }));
   g.Meta = { groups: M, by: BY, opts: OPTS };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -1387,6 +1502,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     ['С месяца №', 'План, литров в месяц'].forEach((t, k) => put(wsP, L(k + 1) + 4, t, { kind: 'head' }));
     const plan = s.plan.slice().sort((a, b) => a.month - b.month), q0 = 5, q1 = q0 + plan.length + SP - 1;
     for (let r = q0; r <= q1; r++) { const e = plan[r - q0]; put(wsP, 'A' + r, e ? e.month : null, { kind: 'input', fmt: 'int' }); put(wsP, 'B' + r, e ? e.liters : null, { kind: 'input', fmt: 'int' }); }
+    const MX = S.mixOn(p), plan2 = MX ? (s.plan2 || []).slice().sort((a, b) => a.month - b.month) : [], q2 = q0 + plan2.length + SP - 1; // две тары: план ПЭТ — в столбцах D:E того же листа
+    if (MX) { put(wsP, 'D3', 'ПЭТ: продаётся с месяца, указанного на листе «Кейс»; уровни раньше него не действуют, разгона нет', { kind: 'note' }); ['ПЭТ: с месяца №', 'ПЭТ: план, литров в месяц'].forEach((x, k) => put(wsP, L(k + 4) + 4, x, { kind: 'head' }));
+      for (let r = q0; r <= q2; r++) { const e = plan2[r - q0]; put(wsP, 'D' + r, e ? e.month : null, { kind: 'input', fmt: 'int' }); put(wsP, 'E' + r, e ? e.liters : null, { kind: 'input', fmt: 'int' }); } wsP.getColumn(4).width = 18; wsP.getColumn(5).width = 28; }
     wsP.getColumn(1).width = 16; wsP.getColumn(2).width = 26;
 
     /* ---------- главный лист ---------- */
@@ -1431,6 +1549,17 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         param('pkg' + t, 'Бутылка ' + NM[k] + ' л: вес груза на паллете', 'кг', `=${P['bpp' + t]}*(${VOL[k]}+${P['aw' + t]}/1000)`, 'int', 'Вода и бутылки, без поддона', true);
         param('m' + t, 'ИТОГО материалы на бутылку ' + NM[k] + ' л', '₽', `=${P['bt' + t]}+${P.cap_act}+${P.label}+${P.chz}+${P.pack}+IF(${pk}>0,${P.tray}/${pk},0)`, 'dec1', 'Бутылка или преформа + крышка + этикетка + код «Честного знака» + плёнка + лоток', true); });
     }
+    if (MX) { r++; band(ws, r, 'Вторая тара — ПЭТ рядом со стеклом: бутылок на литр, паллеты и материалы на бутылку, считается', 2, 14); r++;
+      const NM = S.FMT.map(f => f[2].replace(' л', '')), VOL = S.FMT.map(f => f[1]);
+      param('bpl2', 'ПЭТ: бутылок на литр воды', 'шт/л', '=' + S.FMT.map(f => `${P['psh' + f[0]]}/${f[1]}`).join('+'), 'dec3', 'По долям ПЭТ', true);
+      param('pf_avg2', 'ПЭТ: преформа, средняя цена по долям бутылок ПЭТ', '₽/шт', `=IF(${P.bpl2}=0,0,(${S.FMT.map(f => `${P['psh' + f[0]]}/${f[1]}*${P['pf' + f[0]]}`).join('+')})/${P.bpl2})`, 'dec2', 'По этой цене закупаются преформы', true);
+      S.FMT.map(f => f[0]).forEach((t, k) => { const d = P['d' + t], pk = P['pk' + t];
+        param('xpc' + t, 'ПЭТ ' + NM[k] + ' л: бутылок в ряду упаковки', 'шт', `=IF(${pk}=6,3,IF(${pk}=8,4,IF(${pk}=12,4,IF(${pk}=20,5,IF(${pk}=24,6,4)))))`, 'int', 'Считается', true);
+        const a = `(${P['xpc' + t]}*${d})`, b = `(${pk}/${P['xpc' + t]}*${d})`;
+        param('xlay' + t, 'ПЭТ ' + NM[k] + ' л: бутылок в одном слое паллеты', 'шт', `=IF(OR(${d}<=0,${pk}<=0),0,MAX(INT(1200/${a})*INT(${P.pal_w}/${b}),INT(1200/${b})*INT(${P.pal_w}/${a}))*${pk})`, 'int', '', true);
+        param('xbpp' + t, 'ПЭТ ' + NM[k] + ' л: бутылок на паллете', 'шт', `=IF(OR(${P['xlay' + t]}=0,${P['h' + t]}<=0),0,${P['xlay' + t]}*MAX(0,MIN(INT(${P.pal_h}/${P['h' + t]}),INT(${P.pal_kg}/(${P['xlay' + t]}*(${VOL[k]}+${P['w' + t]}/1000))))))`, 'int', '', true);
+        param('xm' + t, 'ПЭТ ' + NM[k] + ' л: ИТОГО материалы на бутылку', '₽', `=${P['pf' + t]}+${P.cap_rub}+${P.label}+${P.chz}+${P.pack}+IF(${pk}>0,${P.tray}/${pk},0)`, 'dec1', 'Преформа + крышка + этикетка + код «Честного знака» + плёнка + лоток', true); });
+    }
     r++;
     band(ws, r, 'Запас материалов: партия, срок заказа, первый заказ', 2, 14); r++;
     s.mats.forEach(mt => {
@@ -1441,7 +1570,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     });
     r++;
     // ссылки на листы-списки
-    const RS = (c) => `${q('Персонал')}${c}`, V = c => `${q('Вложения')}$${c}$${c0}:$${c}$${c1}`, U = c => `${q('Установки')}$${c}$${u0}:$${c}$${u1}`, PL = c => `${q('Продажи')}$${c}$${q0}:$${c}$${q1}`;
+    const RS = (c) => `${q('Персонал')}${c}`, V = c => `${q('Вложения')}$${c}$${c0}:$${c}$${c1}`, U = c => `${q('Установки')}$${c}$${u0}:$${c}$${u1}`, PL = c => `${q('Продажи')}$${c}$${q0}:$${c}$${q1}`, PL2 = c => `${q('Продажи')}$${c}$${q0}:$${c}$${q2}`;
     
     band(ws, r, 'Расчёт по месяцам — любую белую ячейку можно перебить фактом', 2, C0 + N - 1); r++;
     const T0 = r;
@@ -1465,6 +1594,40 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     row('cap_l', 'Мощность по воде', 'л', (i, c) => `=(${X(c, 'startL')}+${X(c, 'newL')})*${P.k_use}*${P.days}`, 'int');
     row('plan_base', 'План продаж на полном ходу (лист «Продажи»)', 'л', (i, c) => `=IFERROR(INDEX(${PL('B')},MATCH(${M(c)},${PL('A')},1)),0)`, 'int', null, null);
     row('ramp', 'Разгон продаж × осторожность', '%', (i, c) => `=IF(${M(c)}<${P.start_m},0,IF(${M(c)}=${P.start_m},${P.ramp1}*${P.first_share},IF(${M(c)}=${P.start_m}+1,${P.ramp2},IF(${M(c)}=${P.start_m}+2,${P.ramp3},1))))*${P.caution}`, 'pct', null, null);
+    if (MX) { /* две тары: 1 — стекло, 2 — ПЭТ. Вода и линия общие: при нехватке обе тары урезаются в одной пропорции */
+      const fgN = `(1+${P.fg_days}/30)`, bw = c => `(${X(c, 'want1')}*${P.bpl}+${X(c, 'want2')}*${P.bpl2})*${X(c, 'kw')}`;
+      row('plan1_l', 'План продаж стекла', 'л', (i, c) => `=${X(c, 'plan_base')}*${X(c, 'ramp')}`, 'int');
+      row('plan2_base', 'План продаж ПЭТ на полном ходу (лист «Продажи»)', 'л', (i, c) => `=IFERROR(INDEX(${PL2('E')},MATCH(${M(c)},${PL2('D')},1)),0)`, 'int', null, null);
+      row('plan2_l', 'План продаж ПЭТ (с месяца ввода ПЭТ, без разгона)', 'л', (i, c) => `=IF(AND(${M(c)}>=${P.pet_m},${M(c)}>=${P.start_m}),${X(c, 'plan2_base')}*${P.caution},0)`, 'int');
+      row('plan_l', 'План продаж всего', 'л', (i, c) => `=${X(c, 'plan1_l')}+${X(c, 'plan2_l')}`, 'int');
+      R.fg1_l = r + 11; R.fg2_l = r + 12; // строки складов готовой воды — ниже, нужны для ссылки на прошлый месяц
+      row('want1', 'Нужно разлить стекла (план + целевой запас − склад)', 'л', (i, c, pc) => `=MAX(0,${X(c, 'plan1_l')}*${fgN}-${pc ? pc + R.fg1_l : 0})`, 'int');
+      row('want2', 'Нужно разлить ПЭТ (план + целевой запас − склад)', 'л', (i, c, pc) => `=MAX(0,${X(c, 'plan2_l')}*${fgN}-${pc ? pc + R.fg2_l : 0})`, 'int');
+      row('kw', 'На какую долю нужного хватает воды', '%', (i, c) => `=IF(${X(c, 'want1')}+${X(c, 'want2')}>0,MIN(${X(c, 'cap_l')},${X(c, 'want1')}+${X(c, 'want2')})/(${X(c, 'want1')}+${X(c, 'want2')}),0)`, 'pct', null, null);
+      row('line_util', 'Загрузка линии (больше 100 % — не успеваем)', '%', (i, c) => `=IF(${P.line_cap}=0,0,${bw(c)}/${P.line_cap})`, 'pct', null, 'MAX');
+      row('kl', 'Какую долю успевает разлить линия', '%', (i, c) => `=IF(${bw(c)}>${P.line_cap},${P.line_cap}/(${bw(c)}),1)`, 'pct', null, null);
+      row('prod1_l', 'Разлито воды в стекло', 'л', (i, c) => `=${X(c, 'want1')}*${X(c, 'kw')}*${X(c, 'kl')}`, 'int');
+      row('prod2_l', 'Разлито воды в ПЭТ', 'л', (i, c) => `=${X(c, 'want2')}*${X(c, 'kw')}*${X(c, 'kl')}`, 'int');
+      row('prod_l', 'Разлито воды всего', 'л', (i, c) => `=${X(c, 'prod1_l')}+${X(c, 'prod2_l')}`, 'int');
+      row('sold1_l', 'Продано воды в стекле', 'л', (i, c, pc) => `=MIN(${X(c, 'plan1_l')},${pc ? pc + R.fg1_l : 0}+${X(c, 'prod1_l')})`, 'int');
+      row('sold2_l', 'Продано воды в ПЭТ', 'л', (i, c, pc) => `=MIN(${X(c, 'plan2_l')},${pc ? pc + R.fg2_l : 0}+${X(c, 'prod2_l')})`, 'int');
+      row('sold_l', 'Продано воды всего', 'л', (i, c) => `=${X(c, 'sold1_l')}+${X(c, 'sold2_l')}`, 'int');
+      if (r !== R.fg1_l) throw new Error('Excel: строки складов двух тар сдвинулись');
+      row('fg1_l', 'Склад готовой воды в стекле на конец месяца', 'л', (i, c, pc) => `=${pc ? pc + R.fg1_l : 0}+${X(c, 'prod1_l')}-${X(c, 'sold1_l')}`, 'int', null, 'LAST');
+      row('fg2_l', 'Склад готовой воды в ПЭТ на конец месяца', 'л', (i, c, pc) => `=${pc ? pc + R.fg2_l : 0}+${X(c, 'prod2_l')}-${X(c, 'sold2_l')}`, 'int', null, 'LAST');
+      row('fg_l', 'Склад готовой воды всего на конец месяца', 'л', (i, c) => `=${X(c, 'fg1_l')}+${X(c, 'fg2_l')}`, 'int', null, 'LAST');
+      row('lost_l', 'Недопродано (план выше производства)', 'л', (i, c) => `=${X(c, 'plan_l')}-${X(c, 'sold_l')}`, 'int');
+      S.FMT.forEach(f => row('b' + f[0], 'Продано бутылок стекла ' + f[2], 'шт', (i, c) => `=${X(c, 'sold1_l')}*${P['sh' + f[0]]}/${f[1]}`, 'int'));
+      S.FMT.forEach(f => row('q' + f[0], 'Продано бутылок ПЭТ ' + f[2], 'шт', (i, c) => `=${X(c, 'sold2_l')}*${P['psh' + f[0]]}/${f[1]}`, 'int'));
+      row('bottles', 'Продано бутылок всего', 'шт', (i, c) => '=' + S.FMT.map(f => X(c, 'b' + f[0]) + '+' + X(c, 'q' + f[0])).join('+'), 'int', 'total');
+      row('use_pcs', 'Расход комплектов стекла (разлито бутылок + брак)', 'шт', (i, c) => `=${X(c, 'prod1_l')}*${P.bpl}/(1-${P.waste})`, 'int');
+      row('use2_pcs', 'Расход комплектов ПЭТ (разлито бутылок + брак)', 'шт', (i, c) => `=${X(c, 'prod2_l')}*${P.bpl2}/(1-${P.waste})`, 'int');
+      row('use_pet', 'Расход преформ и крышек ПЭТ', 'шт', (i, c) => `=${X(c, 'use2_pcs')}`, 'int');
+      row('use_gl', 'Расход стеклянных бутылок и крышек к ним', 'шт', (i, c) => `=${X(c, 'use_pcs')}`, 'int');
+      row('use_all', 'Расход этикеток: обе тары', 'шт', (i, c) => `=${X(c, 'use_pcs')}+${X(c, 'use2_pcs')}`, 'int');
+      const pp1 = (t, v) => `IF(${P['bpp' + t]}=0,0,${P['sh' + t]}/${v}/${P['bpp' + t]})`, pp2 = (t, v) => `IF(${P['xbpp' + t]}=0,0,${P['psh' + t]}/${v}/${P['xbpp' + t]})`;
+      row('pallets', 'Паллет под разлитую воду', 'шт', (i, c) => `=${X(c, 'prod1_l')}*(${S.FMT.map(f => pp1(f[0], f[1])).join('+')})+${X(c, 'prod2_l')}*(${S.FMT.map(f => pp2(f[0], f[1])).join('+')})`, 'dec1');
+    } else {
     row('plan_l', 'План продаж', 'л', (i, c) => `=${X(c, 'plan_base')}*${X(c, 'ramp')}`, 'int');
     R.fg_l = r + 4; // строка склада готовой воды — ниже, нужна для ссылки на прошлый месяц
     row('want', 'Нужно разлить (план + целевой запас − склад), не больше мощности', 'л', (i, c, pc) => `=MIN(${X(c, 'cap_l')},MAX(0,${X(c, 'plan_l')}*(1+${P.fg_days}/30)-${pc ? pc + R.fg_l : 0}))`, 'int');
@@ -1483,9 +1646,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     row('use_pet', 'Расход преформ и крышек ПЭТ (если тара — ПЭТ)', 'шт', (i, c) => `=IF(${P.glass}=1,0,${X(c, 'use_pcs')})`, 'int');
     row('use_gl', 'Расход стеклянных бутылок и крышек к ним (если тара — стекло)', 'шт', (i, c) => `=IF(${P.glass}=1,${X(c, 'use_pcs')},0)`, 'int');
     row('pallets', 'Паллет под разлитую воду', 'шт', (i, c) => `=${X(c, 'prod_l')}*(${S.FMT.map(f => pp(f[0], f[1])).join('+')})`, 'dec1');
+    }
     row('stretch_use', 'Расход стрейч-плёнки', 'кг', (i, c) => `=${X(c, 'pallets')}*${P.stretch_per}`, 'dec1');
     sub('Выручка и деньги от покупателей');
-    row('rev', 'Выручка с НДС', '₽', (i, c) => `=(${S.FMT.map(f => `${X(c, 'b' + f[0])}*${P['p' + f[0]]}`).join('+')})*${idp(c)}`, 'money', 'total');
+    row('rev', 'Выручка с НДС', '₽', (i, c) => `=(${S.FMT.map(f => `${X(c, 'b' + f[0])}*${P['p' + f[0]]}`).concat(MX ? S.FMT.map(f => `${X(c, 'q' + f[0])}*${P['pp' + f[0]]}`) : []).join('+')})*${idp(c)}`, 'money', 'total');
     row('receipts', 'Поступления денег', '₽', (i, c, pc) => `=${X(c, 'rev')}*(1-${P.defer})` + (pc ? `+${X(pc, 'rev')}*${P.defer}` : ''));
     row('rec_ytd', 'Поступления с начала года', '₽', (i, c, pc) => pc ? `=IF(${Y(c)}=${Y(pc)},${pc}${r},0)+${X(c, 'receipts')}` : `=${X(c, 'receipts')}`, 'money', null, null);
     row('osn', 'Общий режим налогов (1 — да): доход с начала года превысил лимит УСН', '0/1', (i, c, pc) => pc ? `=IF(OR(${pc}${r}=1,${X(c, 'rec_ytd')}>${P.usn_lim}),1,0)` : `=IF(${X(c, 'rec_ytd')}>${P.usn_lim},1,0)`, 'int', null, null);
@@ -1495,7 +1659,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     row('vat', 'НДС с выручки', '₽', (i, c) => `=${X(c, 'rev')}*${X(c, 'vat_rate')}/(1+${X(c, 'vat_rate')})`);
     row('rev_net', 'Выручка без НДС', '₽', (i, c) => `=${X(c, 'rev')}-${X(c, 'vat')}`, 'money', 'total');
     sub('Расходы');
-    row('materials', 'Материалы на разлитое (с браком и боем), паллеты, стрейч и пилотные партии', '₽', (i, c) => `=${X(c, 'prod_l')}*(${S.FMT.map(f => `${P['sh' + f[0]]}/${f[1]}*${P['m' + f[0]]}`).join('+')})/(1-${P.waste})*${idc(c)}+IF(${M(c)}=${P.pilots_m},${P.pilots},0)+${X(c, 'pallets')}*(${P.pallet_price}+${P.stretch_per}*${P.stretch_price})*${idc(c)}`);
+    row('materials', 'Материалы на разлитое (с браком и боем), паллеты, стрейч и пилотные партии', '₽', (i, c) => `=${MX ? `(${X(c, 'prod1_l')}*(${S.FMT.map(f => `${P['sh' + f[0]]}/${f[1]}*${P['m' + f[0]]}`).join('+')})+${X(c, 'prod2_l')}*(${S.FMT.map(f => `${P['psh' + f[0]]}/${f[1]}*${P['xm' + f[0]]}`).join('+')}))` : `${X(c, 'prod_l')}*(${S.FMT.map(f => `${P['sh' + f[0]]}/${f[1]}*${P['m' + f[0]]}`).join('+')})`}/(1-${P.waste})*${idc(c)}+IF(${M(c)}=${P.pilots_m},${P.pilots},0)+${X(c, 'pallets')}*(${P.pallet_price}+${P.stretch_per}*${P.stretch_price})*${idc(c)}`);
     row('energy', 'Электричество и вода', '₽', (i, c) => `=${X(c, 'cap_l')}*${P.energy}*${idc(c)}`);
     row('staff', 'Персонал (оклады с листа «Персонал» × взносы)', '₽', (i, c) => `=${RS(L(5 + i) + sT)}*${P.tax_k}*${idc(c)}`);
     row('rent', 'Аренда', '₽', (i, c) => `=IF(${M(c)}>=${P.rent_start},${P.rent},0)*${idc(c)}`);
@@ -1515,7 +1679,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     row('contingency', 'Резерв на непредвиденное', '₽', (i, c) => `=${P.contingency}*(SUMIFS(${V('C')},${V('D')},${M(c)},${V('B')},"Да")+${X(c, 'new_pay')})`);
     row('capex', 'ИТОГО вложения в основные средства', '₽', (i, c) => `=${X(c, 'capex_sched')}+${X(c, 'new_pay')}+${X(c, 'contingency')}`, 'money', 'total');
     sub('Запас материалов (платим заранее, целыми партиями)');
-    const priceRef = { cap: P.cap_rub, pf: P.pf_avg, gb: P.gb_avg, gcap: P.gcap, label: `(${P.label}+${P.chz})`, pallet: P.pallet_price, stretch: P.stretch_price }, useRow = k => k === 'pallet' ? R.pallets : k === 'stretch' ? R.stretch_use : (k === 'cap' || k === 'pf') ? R.use_pet : (k === 'gb' || k === 'gcap') ? R.use_gl : R.use_pcs;
+    const priceRef = { cap: P.cap_rub, pf: MX ? P.pf_avg2 : P.pf_avg, gb: P.gb_avg, gcap: P.gcap, label: `(${P.label}+${P.chz})`, pallet: P.pallet_price, stretch: P.stretch_price }, useRow = k => k === 'pallet' ? R.pallets : k === 'stretch' ? R.stretch_use : (k === 'cap' || k === 'pf') ? R.use_pet : (k === 'gb' || k === 'gcap') ? R.use_gl : MX ? R.use_all : R.use_pcs;
     s.mats.forEach(mt => { const k = mt.key, U_ = useRow(k), un = mt.unit || 'шт';
       row(k + '_ord', mt.name + ': заказано и оплачено', un, (i, c, pc) => `=IF(OR(${M(c)}<${P[k + '_first']},${P[k + '_moq']}<=0),0,CEILING(MAX(0,SUMIF(${MR},"<="&(${M(c)}+${P[k + '_lead']}),$${CF}$${U_}:$${CL}$${U_})+MAX(0,${M(c)}+${P[k + '_lead']}-${N})*$${CL}$${U_}` + (pc ? `-SUM($${CF}${r}:${pc}${r})` : '') + `),${P[k + '_moq']}))`, 'int');
       row(k + '_stock', mt.name + ': запас на складе и в пути', un, (i, c) => `=SUM($${CF}${R[k + '_ord']}:${c}${R[k + '_ord']})-SUM($${CF}${U_}:${c}${U_})`, 'int', null, 'MIN'); });
@@ -1900,7 +2064,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       (s.batches || []).forEach(b => { if (b.type) return; if (b.l === s.utypes[0].l) b.type = 'A'; else { b.type = 'B'; if (b.l) s.utypes[1].l = b.l; if (b.price) s.utypes[1].price = b.price; } delete b.l; delete b.price; }); }
     BASE_S.utypes.forEach(t => { if (!s.utypes.find(z => z.id === t.id)) s.utypes.push(clone(t)); });
     { const REN = { 'Линии': 'Линии розлива', 'Оборудование': 'Вспомогательное оборудование цеха' }; s.capex.forEach(c => { if (REN[c.cat]) c.cat = REN[c.cat]; }); } // разделы переименованы
-    s.batches = s.batches || []; s.p = Object.assign({}, BASE_S.p, old); ['units0', 'l_unit', 'unit_price'].forEach(k => { delete s.p[k]; });
+    s.batches = s.batches || []; s.plan2 = s.plan2 || []; s.p = Object.assign({}, BASE_S.p, old); ['units0', 'l_unit', 'unit_price'].forEach(k => { delete s.p[k]; });
     if (old.sh07 == null) { s.p.sh07 = 0; if (old.p05 != null && old.p10 != null) s.p.p07 = Math.round((+old.p05 + +old.p10) / 2); if (old.w05 != null && old.w10 != null) s.p.w07 = Math.round((+old.w05 + +old.w10) / 2); if (old.pk10 != null) s.p.pk07 = old.pk10; if (old.gpk10 != null) s.p.gpk07 = old.gpk10; }
     if (old.chz == null) { const lb = old.label == null ? BASE_S.p.label + BASE_S.p.chz : +old.label || 0, cz = lb > 0.6 ? 0.6 : 0; s.p.chz = cz; s.p.label = Math.round((lb - cz) * 1000) / 1000; } // раньше код «Честного знака» сидел в цене этикетки: выделяем 0,6 ₽ отдельной строкой, сумма та же
     BASE_S.mats.forEach(mt => { const x = s.mats.find(z => z.key === mt.key); if (!x) s.mats.push(clone(mt)); else if (!x.unit) x.unit = mt.unit; });
@@ -2191,7 +2355,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   /* маркер отличия от базы: точка у поля; щелчок возвращает базовое значение.
      Выключено по решению владельца: базовый сценарий — просто шаблон, отличия от него у полей не подсвечиваются */
   const MARKS = false;
-  let DIFF = null; const FIRSTF = { staff: 'name', capex: 'name', plan: 'month', batch: 'type' };
+  let DIFF = null; const FIRSTF = { staff: 'name', capex: 'name', plan: 'month', plan2: 'month', batch: 'type' };
   function buildDiff() { const s = st.s, d = { staff: new Map(), capex: new Map(), plan: new Map(), removed: { staff: [], capex: [], plan: [] } };
     ['staff', 'capex', 'plan'].forEach(L => pairUp(BASE_S[L], s[L]).forEach(pr => { if (pr[1]) d[L].set(pr[1].id, pr[0] || null); else d.removed[L].push(pr[0]); })); DIFF = d; }
   const dvP = (k, x) => { const mt = Meta.by[k]; return k === 'payout_on' ? (x ? 'да' : 'нет') : mt.opts ? ((mt.opts.find(o => o[0] === x) || [0, x])[1]) : disp(x, mt.fmt); };
@@ -2219,6 +2383,13 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   const infoOpen = new Set(), cxOpen = new Set();
   const intro = (lead, more) => { const on = infoOpen.has(st.tab); return `<div class="intro"><p>${lead}${more ? ` <button type="button" class="lnk" data-act="info" aria-expanded="${on}">${on ? 'Свернуть' : 'Подробнее'}</button>` : ''}</p>${more && on ? `<div class="more${reveal === 'info' ? ' rv' : ''}">${more}</div>` : ''}</div>`; };
   const matsOn = s => s.mats.filter(mt => S.matOn(s.p, mt.key)); // материалы выбранной тары
+  /* две тары (стекло + ПЭТ): какую из них показывают вкладки «Продажи и цены», «Бутылка и упаковка», «Склад и паллеты» */
+  let TV = 'g';
+  function tv() { const p = st.s.p, mix = S.mixOn(p), pet = mix && TV === 'p', c = res.k.cost, m = res.m;
+    return { mix, pet, G: pet ? false : !!p.glass, sh: pet ? 'psh' : 'sh', pk: pet ? 'pp' : 'p', b: pet ? 'q' : 'b', c: pet ? c.pet : c, plan: pet ? 'plan2' : 'plan', nm: pet ? 'ПЭТ' : p.glass ? 'стекло' : 'ПЭТ',
+      soldL: mix ? m[pet ? 'sold2_l' : 'sold1_l'] : m.sold_l, prodL: mix ? m[pet ? 'prod2_l' : 'prod1_l'] : m.prod_l }; }
+  const tvSwitch = () => { const p = st.s.p; if (!S.mixOn(p)) return ''; return `<div class="row tvsw"><span class="tnote">Тары две. На этой вкладке показано:</span><span class="seg" role="group" aria-label="Какую тару показать"><button type="button" id="tv-g" data-act="tv:g" aria-pressed="${TV !== 'p'}">Стекло</button><button type="button" id="tv-p" data-act="tv:p" aria-pressed="${TV === 'p'}">ПЭТ — с ${mLabel(p.pet_m)}</button></span></div>`; };
+  const petHint = () => { const s = st.s; return S.mixOn(s.p) && !(s.plan2 || []).some(z => +z.liters > 0) ? `<div class="alert warn"><b>План продаж ПЭТ не задан</b><span>Пока в плане ПЭТ ноль литров, расчёт остаётся как для одного стекла. Литры, доли и цены ПЭТ вписываются на вкладке <button type="button" class="lnk" data-act="gopet">«Продажи и цены»</button>.</span></div>` : ''; };
   let focusId = '';
   const plur = (n, a, b, c3) => { const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a : d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c3; };
   const capCats = s => CATS.concat(s.capex.map(x => x.cat || 'Прочее').filter(x => !CATS.includes(x)).filter((x, i, a) => a.indexOf(x) === i));
@@ -2231,7 +2402,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   const pUnitFull = k => { const mt = Meta.by[k], f = mt.fmt; return (f === 'pct' || f === 'pct1') ? '%' : (f === 'month' || f === 'opt' || k === 'payout_on') ? '' : mt.unit; };
   const pUnit = k => { const x = pUnitFull(k); return x.length > 6 ? '' : x; }, pUnitLong = k => { const x = pUnitFull(k); return x.length > 6 ? x : ''; };
   function fields(gid, notes) { // параметры группы: карточки-столбики по подгруппам
-    const items = Meta.groups.find(g => g.id === gid).items.map(it => Meta.by[it[0]]).filter(mt => mt.sub !== 'Бутылки' && (!mt.tara || (mt.tara === 'glass') === !!st.s.p.glass)), subs = []; items.forEach(mt => { if (!subs.includes(mt.sub)) subs.push(mt.sub); });
+    const items = Meta.groups.find(g => g.id === gid).items.map(it => Meta.by[it[0]]).filter(mt => mt.sub !== 'Бутылки' && (!mt.tara || (mt.tara === 'glass') === tv().G)), subs = []; items.forEach(mt => { if (!subs.includes(mt.sub)) subs.push(mt.sub); });
     return '<div class="grps">' + subs.map(sb => `<section class="grp"><h4>${esc(sb)}${notes && notes[sb] ? `<span>${esc(notes[sb])}</span>` : ''}</h4>` + items.filter(mt => mt.sub === sb).map(mt => { const u = pUnit(mt.key);
       const ul = pUnitLong(mt.key), hint = [ul ? 'Единица: ' + ul : '', mt.hint || ''].filter(Boolean).join('. ');
       return `<div class="fr"><label for="p-${mt.key}">${esc(mt.short)}${hint ? `<small>${esc(hint)}</small>` : ''}</label><div class="in">${pIn(mt.key)}${u ? `<span class="u">${esc(u)}</span>` : ''}</div></div>`; }).join('') + '</section>').join('') + '</div>';
@@ -2247,10 +2418,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   const scale = (s, k, v) => { s.p[k] = +(s.p[k] * (1 + v / 100)).toFixed(4); };
   const addUnits = (id) => (s, v) => { v = Math.round(v); if (v <= 0) return; s.batches.push({ id: newId(), type: id, qty: v, month: 10 }); const cap = Math.round(capAt(s, 10)), ex = s.plan.find(q => q.month === 10); if (ex) ex.liters = cap; else s.plan.push({ id: newId(), month: 10, liters: cap }); };
   const LEVERS = [
-    { a: () => 'Отпускные цены', u: '%', d: 10, f: (s, v) => { BT.forEach(b => { const k = 'p' + b[0]; s.p[k] = Math.round(s.p[k] * (1 + v / 100)); }); } },
+    { a: () => 'Отпускные цены', u: '%', d: 10, f: (s, v) => { (S.mixOn(s.p) ? ['p', 'pp'] : ['p']).forEach(pre => BT.forEach(b => { const k = pre + b[0]; s.p[k] = Math.round(s.p[k] * (1 + v / 100)); })); } },
     { a: () => 'Продажи к плану', u: '%', d: -10, f: (s, v) => scale(s, 'caution', v) },
-    { a: () => 'Цена крышки', u: '%', d: -30, f: (s, v) => { if (s.p.glass) s.p.gcap = +(s.p.gcap * (1 + v / 100)).toFixed(2); else scale(s, 'cap_usd', v); } },
-    { a: s => s.p.glass ? 'Цена стеклянной бутылки' : 'Цена преформы', u: '%', d: -30, f: (s, v) => { if (s.p.glass) BT.forEach(b => { const q = 'gb' + b[0]; s.p[q] = +(s.p[q] * (1 + v / 100)).toFixed(2); }); else s.p.pf_kg = Math.round(s.p.pf_kg * (1 + v / 100)); } },
+    { a: () => 'Цена крышки', u: '%', d: -30, f: (s, v) => { if (s.p.glass) s.p.gcap = +(s.p.gcap * (1 + v / 100)).toFixed(2); if (!s.p.glass || S.mixOn(s.p)) scale(s, 'cap_usd', v); } },
+    { a: s => S.mixOn(s.p) ? 'Цена стеклянной бутылки и преформы' : s.p.glass ? 'Цена стеклянной бутылки' : 'Цена преформы', u: '%', d: -30, f: (s, v) => { if (s.p.glass) BT.forEach(b => { const q = 'gb' + b[0]; s.p[q] = +(s.p[q] * (1 + v / 100)).toFixed(2); }); if (!s.p.glass || S.mixOn(s.p)) s.p.pf_kg = Math.round(s.p.pf_kg * (1 + v / 100)); } },
     { a: () => 'Цена этикетки', u: '%', d: -50, f: (s, v) => scale(s, 'label', v) },
     { a: () => 'Оклады всем', u: '%', d: -10, f: (s, v) => { s.staff.forEach(e => { e.salary = Math.round(e.salary * (1 + v / 100)); }); } },
     { a: () => 'Логистика и бонусы сетям', u: 'п.п.', d: -2, f: (s, v) => { s.p.logist = Math.max(0, +(s.p.logist + v / 100).toFixed(4)); } },
@@ -2277,6 +2448,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     s.batches.forEach(bt => add('Установки', `Докупка: ${bt.qty} × ${tOf(s, bt.type).name}, запуск ${mLabel(bt.month)}`, z => { z.batches.push(clone(bt)); }));
     const pk = pl => pl.slice().sort((a, b) => a.month - b.month).map(q => q.month + ':' + q.liters).join('|'), pt = pl => pl.slice().sort((a, b) => a.month - b.month).map(q => 'с ' + mLabel(q.month) + ' — ' + pcs(q.liters) + ' л').join(', ');
     if (pk(B.plan) !== pk(s.plan)) add('Продажи и цены', `План продаж: ${pt(B.plan)} → ${pt(s.plan)}`, z => { z.plan = clone(s.plan); });
+    if (pk(B.plan2 || []) !== pk(s.plan2 || [])) add('Продажи и цены', `План продаж ПЭТ: ${pt(s.plan2 || []) || 'нет'}`, z => { z.plan2 = clone(s.plan2 || []); });
     pairUp(B.staff, s.staff).forEach(pr => { const b = pr[0], x = pr[1];
       if (b && !x) add('Люди', `Убран: ${b.name} (${rub(b.salary)} в месяц)`, z => { z.staff = z.staff.filter(e => e.id !== b.id); });
       else if (!b && x) add('Люди', `Добавлен: ${x.name}, ${rub(x.salary)} в месяц, с ${mLabel(x.from)}`, z => { z.staff.push(clone(x)); });
@@ -2362,7 +2534,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     const use = (key, price) => { let v = 0; for (let i = 1; i <= upto; i++) v += res.useBy[key][i - 1] * price * ic(i); return v; };
     const trayAvg = c.bpl ? BT.reduce((q, b, i) => q + (+p['sh' + b[0]] || 0) / b[2] * c.tray[i], 0) / c.bpl : 0;
     let pack = 0; for (let i = 1; i <= upto; i++) pack += m.use_pcs[i - 1] * (p.pack + trayAvg) * ic(i);
-    out.push(['Крышки', 'Материалы', use('cap', c.mat.cap) + use('gcap', c.mat.gcap)], [p.glass ? 'Бутылки стеклянные' : 'Преформы', 'Материалы', use('pf', c.mat.pf) + use('gb', c.mat.gb)], ['Этикетки', 'Материалы', use('label', c.mat.label)], ['Упаковка, лотки, паллеты, стрейч', 'Материалы', pack + use('pallet', c.mat.pallet) + use('stretch', c.mat.stretch) + (upto >= p.pilots_m ? p.pilots : 0)]);
+    out.push(['Крышки', 'Материалы', use('cap', c.mat.cap) + use('gcap', c.mat.gcap)], [S.mixOn(p) ? 'Бутылки и преформы' : p.glass ? 'Бутылки стеклянные' : 'Преформы', 'Материалы', use('pf', c.mat.pf) + use('gb', c.mat.gb)], ['Этикетки', 'Материалы', use('label', c.mat.label)], ['Упаковка, лотки, паллеты, стрейч', 'Материалы', pack + use('pallet', c.mat.pallet) + use('stretch', c.mat.stretch) + (upto >= p.pilots_m ? p.pilots : 0)]);
     out.push(['Запас материалов на складе', 'Материалы', Math.max(0, sumTo(m.wc))]);
     out.push(['Логистика и бонусы сетям', 'Продажи', sumTo(m.logist)], ['Маркетинг', 'Продажи', sumTo(m.mkt)], ['Возвраты и списания', 'Продажи', sumTo(m.returns)]);
     out.push(['Аренда', 'Постоянные', sumTo(m.rent)], ['Электричество и вода', 'Постоянные', sumTo(m.energy)], ['Обслуживание производства', 'Постоянные', sumTo(m.maint)], ['Прочие расходы', 'Постоянные', sumTo(m.other)]);
@@ -2416,13 +2588,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   const PUSEG = [['tare', 'Тара и упаковка'], ['energy', 'Вода и энергия'], ['staff', 'ФОТ'], ['rent', 'Аренда и обслуживание'], ['dep', 'Амортизация'], ['sell', 'Логистика и маркетинг'], ['tax', 'Налоги'], ['profit', 'Наша прибыль']];
   const nf2 = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   function pricePanel() {
-    const s = st.s, p = s.p, G = !!p.glass, per = S.unitPeriods(res)[PU.per] || [N - 11, N], u = S.unit(s, res, per[0], per[1]), fm = u.fm, view = PU.view;
+    const s = st.s, p = s.p, G = !!p.glass, per = S.unitPeriods(res)[PU.per] || [N - 11, N], u = S.unit(s, res, per[0], per[1]), fm = u.mix ? u.fm.filter(f => f.share > 0) : u.fm, view = PU.view; // при двух тарах показаны только бутылки с долей
     const f1 = v => nf1.format(Math.abs(v) < 0.05 ? 0 : v).replace('-', '−'), f2 = v => nf2.format(Math.abs(v) < 0.005 ? 0 : v).replace('-', '−'), pc1 = v => f1(v * 100) + ' %', pc0 = v => Math.round(v * 100) + ' %';
     const un = view === 'l' ? '₽ на литр' : view === 'pct' ? '% отпускной цены' : '₽ на бутылку';
     const V = (x, f) => view === 'l' ? x / f.vol : view === 'pct' ? (f.price > 0 ? x / f.price * 100 : 0) : x; // значение в выбранных единицах
     const M = (x, f) => view === 'l' ? x / f.vol : x, mt = (x, f) => f1(M(x, f)) + (view === 'l' ? ' ₽/л' : ' ₽'); // деньги: на бутылку или на литр
-    fm.forEach(f => { f.name = f.name.replace(' ', '\u00a0'); }); // «1,0 л» не разрывается на переносе
-    const sold = fm.filter(f => f.share > 0), best = sold.length > 1 ? sold.reduce((a, f) => f.profitPct > a.profitPct ? f : a, sold[0]) : null;
+    fm.forEach(f => { f.name = f.name.replace(' ', '\u00a0') + (u.mix ? (f.pet ? ' ПЭТ' : ' стекло') : ''); }); // «1,0 л» не разрывается на переносе; при двух тарах к имени добавляется тара
+    fm.forEach(f => { f.on = f.share > 0 && (!u.mix || f.sold > 0); }); // продаётся ли бутылка в этом периоде
+    const sold = fm.filter(f => f.on), best = sold.length > 1 ? sold.reduce((a, f) => f.profitPct > a.profitPct ? f : a, sold[0]) : null;
     if (!fm.find(f => f.key === PU.sel)) PU.sel = (sold.slice().sort((a, b) => b.sold - a.sold)[0] || fm[0]).key;
     const sel = fm.find(f => f.key === PU.sel);
     const seg = f => ({ tare: f.tare.total, energy: f.energy, staff: f.staffP + f.staffO, rent: f.rent + f.maint, dep: f.dep, sell: f.logist + f.returns + f.mkt, tax: f.vat + f.tax, profit: Math.max(0, f.profit) });
@@ -2432,35 +2605,35 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       `<p>Отпускная цена и цена на полке вписываются прямо в карточках. Отпускная цена — та же, что на вкладке «Продажи и цены»: меняете здесь — пересчитывается весь сценарий. Цена на полке нужна только этой вкладке: по ней видно, сколько накручивает сеть.</p><p>Цены тары — на вкладке «Бутылка и упаковка», сроки амортизации — внизу этой страницы.</p>`);
     const ctl = `<div class="row puctl"><div class="seg" role="group" aria-label="Период">${PUPER.map(x => `<button type="button" id="pu-per-${x[0]}" data-act="pu:per:${x[0]}" aria-pressed="${PU.per === x[0]}">${x[1]}</button>`).join('')}</div>
       <div class="seg" role="group" aria-label="Единицы">${PUVIEW.map(x => `<button type="button" id="pu-view-${x[0]}" data-act="pu:view:${x[0]}" aria-pressed="${view === x[0]}">${x[1]}</button>`).join('')}</div>
-      <span class="tnote">${mLabel(u.a)} — ${mLabel(u.b)}, ${G ? 'стекло' : 'ПЭТ'}. Продано ${pcs(u.B)} ${plur(Math.round(u.B), 'бутылка', 'бутылки', 'бутылок')}</span></div>`;
+      <span class="tnote">${mLabel(u.a)} — ${mLabel(u.b)}, ${u.mix ? 'стекло и ПЭТ' : G ? 'стекло' : 'ПЭТ'}. Продано ${pcs(u.B)} ${plur(Math.round(u.B), 'бутылка', 'бутылки', 'бутылок')}</span></div>`;
     if (!(u.B > 0)) return head + ctl + `<div class="alert warn"><b>Продаж нет</b><span>В выбранном периоде ни одной бутылки не продано — раскладывать нечего. Выберите другой период.</span></div>`;
     // --- карточки форматов: ввод цен и главные числа
-    const rrIn = k => { const v = +p['rr' + k] || 0; return `<span class="in"><input class="num" id="p-rr${k}" data-bind="p:rr${k}" data-fmt="int" inputmode="decimal" autocomplete="off" placeholder="не задана" value="${v ? esc(show(v, 'int')) : ''}"><span class="u">₽</span></span>`; };
+    const rrIn = k => { const v = +p[k] || 0; return `<span class="in"><input class="num" id="p-${k}" data-bind="p:${k}" data-fmt="int" inputmode="decimal" autocomplete="off" placeholder="не задана" value="${v ? esc(show(v, 'int')) : ''}"><span class="u">₽</span></span>`; };
     const rw = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`, idx = Math.abs(u.ip - 1) > 5e-4;
-    const cards = `<div class="pcards">` + fm.map(f => { const on = f.share > 0, loss = f.profit < 0, cur = f.key === PU.sel;
-      const note = !on ? ['', 'Доля в продажах 0 %. Расчёт условный: если бы продавали'] : loss ? ['bad', 'Убыток ' + f1(-f.profit) + ' ₽ с каждой бутылки'] : f.profitPct < 0.05 ? ['bad', 'Почти не зарабатывает: запас ' + pc1(f.profitPct) + ' цены'] : f === best ? ['good', 'Самая прибыльная: запас ' + pc1(f.profitPct) + ' цены'] : ['', 'Запас ' + pc1(f.profitPct) + ' отпускной цены'];
-      return `<article class="pcard${cur ? ' sel' : ''}${on ? '' : ' off'}"><header><b>${f.name}</b><span>${on ? pc0(f.share) + ' литров' : 'не продаётся'}</span></header>
-        <div class="pcin"><label for="p-p${f.key}">Отпускная цена с НДС${bin('p' + f.key)}</label><label for="p-rr${f.key}">Цена на полке (РРЦ)${rrIn(f.key)}</label></div>
+    const cards = `<div class="pcards">` + fm.map(f => { const on = f.on, loss = f.profit < 0, cur = f.key === PU.sel;
+      const note = !on ? ['', u.mix ? 'В этом периоде не продаётся. Расчёт условный' : 'Доля в продажах 0 %. Расчёт условный: если бы продавали'] : loss ? ['bad', 'Убыток ' + f1(-f.profit) + ' ₽ с каждой бутылки'] : f.profitPct < 0.05 ? ['bad', 'Почти не зарабатывает: запас ' + pc1(f.profitPct) + ' цены'] : f === best ? ['good', 'Самая прибыльная: запас ' + pc1(f.profitPct) + ' цены'] : ['', 'Запас ' + pc1(f.profitPct) + ' отпускной цены'];
+      return `<article class="pcard${cur ? ' sel' : ''}${on ? '' : ' off'}"><header><b>${f.name}</b><span>${on ? pc0(f.share) + ' литров' + (u.mix ? (f.pet ? ' ПЭТ' : ' стекла') : '') : 'не продаётся'}</span></header>
+        <div class="pcin"><label for="p-${f.pk}">Отпускная цена с НДС${bin(f.pk)}</label><label for="p-${f.rk}">Цена на полке (РРЦ)${rrIn(f.rk)}</label></div>
         ${idx ? `<p class="pcidx">За период, с индексацией: ${f1(f.price)} ₽${f.rrp > 0 ? ' и ' + f1(f.rrp) + ' ₽' : ''}</p>` : ''}
         <div class="pcrows">${rw('Себестоимость производства', mt(f.cogs, f))}${rw('Валовая маржа', mt(f.gross, f) + ' / ' + pc1(f.grossPct))}${rw('Наценка на себестоимость', mt(f.gross, f) + ' / ' + pc1(f.markup))}${rw('Полная себестоимость', mt(f.cost, f))}${rw('Наценка сети', f.rrp > 0 ? mt(f.retail, f) + ' / ' + pc1(f.retailPct) : '<span class="calc">цена на полке не задана</span>')}</div>
         <div class="pcnet"><span>Чистая прибыль</span><b class="${loss ? 'neg' : on ? 'pos' : ''}">${mt(f.profit, f)}</b></div>
         <p class="pcnote ${note[0]}">${note[1]}</p>
         <button type="button" class="lnk pcsel" id="pu-sel-${f.key}" data-act="pusel:${f.key}" aria-pressed="${cur}">${cur ? 'Разобрана по шагам ниже' : 'Разобрать по шагам'}</button></article>`; }).join('') + `</div>`;
     // --- сравнение форматов: полосы (в рублях) или столбцы одной высоты (в долях цены)
-    const fixSame = f => f.staffP + f.staffO + f.rent + f.maint + f.dep, lo = sold[0], hi = sold[sold.length - 1];
+    const fixSame = f => f.staffP + f.staffO + f.rent + f.maint + f.dep, byPr = sold.slice().sort((x, y) => x.price - y.price), lo = u.mix ? byPr[0] : sold[0], hi = u.mix ? byPr[byPr.length - 1] : sold[sold.length - 1]; // при двух тарах сравниваем самую дешёвую бутылку с самой дорогой
     const insight = sold.length > 1 ? `Люди, аренда, обслуживание и амортизация делятся поровну на каждую бутылку — по ${f1(fixSame(lo))} ₽. У ${lo.name} это ${pc0(fixSame(lo) / lo.price)} отпускной цены, у ${hi.name} — ${pc0(fixSame(hi) / hi.price)}.` : `Люди, аренда, обслуживание и амортизация — ${f1(fixSame(fm[0]))} ₽ на каждую бутылку.`;
     const tip = (x, v, f) => `${x[0] === 'tax' ? taxName : x[1]}: ${f1(v)} ₽ на бутылку — ${pc1(f.price > 0 ? v / f.price : 0)} отпускной цены`;
     const legend = rev => { const a = PUSEG.map(x => `<span><i class="ps-${x[0]}"></i>${x[0] === 'tax' ? 'Налоги: ' + taxName : x[1]}</span>`); if (rev) a.reverse(); return a.join(''); };
     let chart;
     if (view === 'pct') {
-      chart = `<div class="pvert"><div class="pcols">` + fm.map(f => { const g = seg(f), T = tot(f), on = f.share > 0, loss = f.profit < 0;
+      chart = `<div class="pvert"><div class="pcols">` + fm.map(f => { const g = seg(f), T = tot(f), on = f.on, loss = f.profit < 0;
         const sg = PUSEG.map(x => { const v = g[x[0]]; if (!(v > 0)) return ''; const h = v / T * 100, big = h >= 5 || (x[0] === 'profit' && h >= 3.8), pre = x[0] === 'tare' ? 'тара ' : x[0] === 'staff' ? 'ФОТ ' : x[0] === 'profit' && h >= 9 ? 'прибыль ' : '';
           return `<i class="ps-${x[0]}" style="height:${h.toFixed(3)}%" title="${esc(tip(x, v, f))}">${big ? (pre ? `<em>${pre}</em>` : '') + pc0(v / f.price) : ''}</i>`; }).join('');
         return `<div class="pcol${on ? '' : ' off'}"><span class="top">${f1(f.price)} ₽</span><div class="pcolbar" role="img" aria-label="${f.name}: доли статей в отпускной цене">${sg}</div><b>${f.name}</b><span class="sub ${!on ? '' : loss ? 'neg' : 'pos'}">${on ? (loss ? 'убыток ' : 'прибыль ') + f1(Math.abs(f.profit)) + ' ₽' : 'не продаётся'}</span></div>`; }).join('') +
         `</div><div class="legend pvleg">${legend(true)}</div></div>`;
     } else {
       const ext = f => Math.max(tot(f), f.profit >= 0 && f.rrp > f.price ? f.rrp : 0), scale = Math.max(1e-9, ...fm.map(f => M(ext(f), f)));
-      chart = `<div class="legend pleg">${legend(false)}<span><i class="ps-net"></i>Наценка сети до цены на полке</span></div><div class="pbars">` + fm.map(f => { const g = seg(f), on = f.share > 0, loss = f.profit < 0, net = !loss && f.rrp > f.price ? f.rrp - f.price : 0;
+      chart = `<div class="legend pleg">${legend(false)}<span><i class="ps-net"></i>Наценка сети до цены на полке</span></div><div class="pbars${u.mix ? ' wide' : ''}">` + fm.map(f => { const g = seg(f), on = f.on, loss = f.profit < 0, net = !loss && f.rrp > f.price ? f.rrp - f.price : 0;
         const sg = PUSEG.map(x => { const v = g[x[0]]; if (!(v > 0)) return ''; const w = M(v, f) / scale * 100;
           return `<i class="ps-${x[0]}" style="width:${w.toFixed(3)}%" title="${esc(tip(x, v, f))}">${w >= 4.2 ? (x[0] === 'profit' && w >= 13 ? 'прибыль ' : '') + nf0.format(Math.round(M(v, f))) : ''}</i>`; }).join('');
         const nw = M(net, f) / scale * 100, nt = net > 0 ? `<i class="ps-net" style="width:${nw.toFixed(3)}%" title="Наценка сети: ${f1(net)} ₽ на бутылку — ${pc1(f.retailPct)} к отпускной цене">${nw >= 9 ? 'сеть ' + nf0.format(Math.round(M(net, f))) : ''}</i>` : '';
@@ -2481,12 +2654,12 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     const wfLead = sel.rrp > sel.price ? `Из ${f1(sel.rrp)} ₽ на полке нам остаётся ${f1(sel.profit)} ₽.` : `Из ${f1(sel.price)} ₽ отпускной цены нам остаётся ${f1(sel.profit)} ₽. Впишите цену на полке — появится наценка сети.`;
     // --- тара подробно
     const fv = (x, f) => view === 'pct' ? f1(V(x, f)) : f2(V(x, f));
-    const tr = (lab, fn, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${lab}</td>${fm.map(f => `<td class="r${f.share > 0 ? '' : ' calc'}">${fn(f)}</td>`).join('')}</tr>`, th = fm.map(f => `<th class="r">${f.name}</th>`).join('');
+    const tr = (lab, fn, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${lab}</td>${fm.map(f => `<td class="r${f.on ? '' : ' calc'}">${fn(f)}</td>`).join('')}</tr>`, th = fm.map(f => `<th class="r">${f.name}</th>`).join('');
     const tareT = `<div class="tbl"><table class="put"><thead><tr><th>Статья, ${un}</th>${th}</tr></thead><tbody>` +
-      tr(G ? 'Бутылка, стекло' : 'Бутылка: ПЭТ-преформа', f => fv(f.tare.bottle, f)) + tr('Пробка', f => fv(f.tare.cap, f)) + tr('Этикетка', f => fv(f.tare.label, f)) + tr('Код «Честного знака»', f => fv(f.tare.chz, f)) +
+      tr(u.mix ? 'Бутылка или преформа' : G ? 'Бутылка, стекло' : 'Бутылка: ПЭТ-преформа', f => fv(f.tare.bottle, f)) + tr('Пробка', f => fv(f.tare.cap, f)) + tr('Этикетка', f => fv(f.tare.label, f)) + tr('Код «Честного знака»', f => fv(f.tare.chz, f)) +
       tr('Плёнка и лоток', f => fv(f.tare.pack + f.tare.tray, f)) + tr('Паллета и стрейч-плёнка', f => fv(f.tare.pallet, f)) + `</tbody><tfoot>` + tr('Тара всего', f => fv(f.tare.total, f)) + tr('Доля в отпускной цене', f => pc0(f.price > 0 ? f.tare.total / f.price : 0), 'sub') + `</tfoot></table></div>`;
     const same = f => f.tare.cap + f.tare.label + f.tare.chz;
-    const tareNote = sold.length > 1 ? `Пробка, этикетка и «Честный знак» стоят одинаково для любой бутылки — ${f1(same(lo))} ₽. У ${lo.name} это ${pc0(same(lo) / lo.price)} отпускной цены, у ${hi.name} — ${pc0(same(hi) / hi.price)}.` : '';
+    const tareNote = sold.length > 1 && !u.mix ? `Пробка, этикетка и «Честный знак» стоят одинаково для любой бутылки — ${f1(same(lo))} ₽. У ${lo.name} это ${pc0(same(lo) / lo.price)} отпускной цены, у ${hi.name} — ${pc0(same(hi) / hi.price)}.` : '';
     // --- все статьи таблицей
     const line = (lab, fn, cls) => tr(lab, f => f1(V(fn(f), f)), cls);
     const full = !PU.tbl ? '' : `<div class="tbl"><table class="put"><thead><tr><th>Статья, ${un}</th>${th}</tr></thead><tbody>` +
@@ -2496,7 +2669,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       line('Себестоимость производства', f => f.cogs, 'sum') + line('Валовая прибыль', f => f.gross, 'sum') +
       line('Логистика и бонусы сетям', f => f.logist) + line('Возвраты и списания', f => f.returns) + line('Маркетинг', f => f.mkt) + line('ФОТ офиса', f => f.staffO) +
       line('Полная себестоимость', f => f.cost, 'sum') + line(u.osn ? 'Налог на прибыль' : 'Налог УСН', f => f.tax) + line('Чистая прибыль', f => f.profit, 'sum') +
-      `</tbody><tfoot>` + tr('Продано за период, бутылок', f => f.share > 0 ? pcs(f.sold) : '—') + `</tfoot></table></div>`;
+      `</tbody><tfoot>` + tr('Продано за период, бутылок', f => f.on ? pcs(f.sold) : '—') + `</tfoot></table></div>`;
     // --- как посчитано
     const d = u.dep, Y = d.years, yr = n => n + ' ' + plur(n, 'год', 'года', 'лет');
     const depTxt = [[d.base.eq, 'оборудование', Y.eq], [d.base.rep, 'ремонт', Y.rep], [d.base.mold, 'пресс-формы', Y.mold]].filter(x => x[0] > 0).map(x => x[1] + ' ' + mln(x[0]) + ' на ' + yr(x[2])).join(', ');
@@ -2559,26 +2732,26 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       ${fields('prod')}`;
     }
     if (t === 'sales') {
-      const plan = s.plan.slice().sort((a, b) => a.month - b.month), sh = byF(p, 'sh'), pr = byF(p, 'p'), sold = BT.map(b => m['b' + b[0]]), sum = sumA;
-      const revT = i => sold[i].reduce((a, x, q) => a + x * pr[i] * S.idxP(p, q + 1), 0), revAll = sumA(BT.map((b, i) => revT(i))), shSum = sumA(sh);
+      const V = tv(), c = V.c, plan = (s[V.plan] || []).slice().sort((a, b) => a.month - b.month), sh = byF(p, V.sh), pr = byF(p, V.pk), sold = BT.map(b => m[V.b + b[0]]), sum = sumA;
+      const revT = i => sold[i].reduce((a, x, q) => a + x * pr[i] * S.idxP(p, q + 1), 0), revAll = V.mix ? sumA(m.rev) : sumA(BT.map((b, i) => revT(i))), shSum = sumA(sh);
       const palOf = (lit, i) => c.pal[i].bottles ? lit * sh[i] / BT[i][2] / c.pal[i].bottles : 0;
-      return `<h3>Форматы бутылки: доля, цена и что это даёт</h3>
+      return tvSwitch() + (V.pet ? petHint() : '') + `<h3>Форматы бутылки${V.mix ? ' — ' + V.nm : ''}: доля, цена и что это даёт</h3>
       <div class="bcards">` + BT.map((b, i) => `<article class="bcard"><div class="bpic"><div class="cols2">${colSvg([[sh[i], 'var(--water)', 'Доля литров', Math.round(sh[i] * 100) + ' %']], 120, 'литры')}${colSvg([[revAll ? revT(i) / revAll : 0, 'var(--brand)', 'Доля выручки', (revAll ? Math.round(revT(i) / revAll * 100) : 0) + ' %']], 120, 'выручка')}</div><b>${b[1]}</b>${sh[i] > 0 ? '' : notSold}</div><div class="brows">
-          ${brow('Доля литров', bin('sh' + b[0]))}${brow('Цена продажи с завода, с НДС', bin('p' + b[0]))}
-          <div class="bres"><h5>Результат</h5>${brow('В ' + ENDL + ': бутылок', pcs(sold[i][last]))}${brow('В ' + ENDL + ': паллет', nf1.format(palOf(m.sold_l[last], i)))}
+          ${brow(V.mix ? 'Доля литров в ' + (V.pet ? 'ПЭТ' : 'стекле') : 'Доля литров', bin(V.sh + b[0]))}${brow('Цена продажи с завода, с НДС', bin(V.pk + b[0]))}
+          <div class="bres"><h5>Результат</h5>${brow('В ' + ENDL + ': бутылок', pcs(sold[i][last]))}${brow('В ' + ENDL + ': паллет', nf1.format(palOf(V.soldL[last], i)))}
           ${brow('За 5 лет: бутылок', pcs(sum(sold[i])))}${brow('За 5 лет: выручка', mln(revT(i)))}${brow('Доля в выручке', (revAll ? Math.round(revT(i) / revAll * 100) : 0) + ' %')}</div></div></article>`).join('') + `</div>
       <p class="${Math.abs(shSum - 1) < 1e-4 ? '' : 'bad'}">Сумма долей: ${show(shSum, 'pct')} %${Math.abs(shSum - 1) < 1e-4 ? '.' : ' — должно быть 100 %.'} Формат с долей 0 % не продаётся: бутылок, материалов и паллет по нему в расчёте нет. Столбики: доля бутылки в литрах и в выручке. Цена за литр: ${BT.map((b, i) => b[1] + ' — ' + Math.round(pr[i] / b[2]) + ' ₽').join(', ')}.</p>
-      <h3>План продаж</h3><p>Сколько литров в месяц вы продаёте на полном ходу. Каждая строка задаёт новый уровень с указанного месяца. План выше мощности — продажи теряются; ниже — установки простаивают.</p>
+      <h3>План продаж${V.mix ? ' — ' + V.nm : ''}</h3><p>${V.pet ? 'ПЭТ продаётся с ' + mLabel(p.pet_m) + ' — месяц задаётся на вкладке «Бутылка и упаковка»; уровни раньше этого месяца не действуют. Разгона у ПЭТ нет: он задаётся уровнями плана. ' : ''}${V.mix ? 'Вода и линия общие для обеих тар: если на оба плана не хватает, обе урезаются в одной пропорции. ' : ''}Сколько литров в месяц вы продаёте на полном ходу. Каждая строка задаёт новый уровень с указанного месяца. План выше мощности — продажи теряются; ниже — установки простаивают.</p>
       <div class="tbl"><table><thead><tr><th>С месяца</th><th class="r">План, литров в месяц</th>${BT.map(b => `<th class="r">${b[1]}, бут.</th>`).join('')}<th class="r">Паллет в месяц</th><th class="r">Мощность, л</th><th></th></tr></thead><tbody>` +
-        plan.map(q => `<tr><td class="mo">${monthSel('pl-' + q.id + '-month', 'plan:' + q.id + ':month', q.month)}</td><td class="n">${num('pl-' + q.id + '-liters', 'plan:' + q.id + ':liters', q.liters, 'int')}</td>${BT.map((b, i) => `<td class="r calc">${pcs(q.liters * sh[i] / b[2])}</td>`).join('')}<td class="r calc">${nf1.format(sumA(BT.map((b, i) => palOf(q.liters, i))))}</td><td class="r calc">${pcs(capAt(s, Math.max(q.month, p.start_m)))}</td><td>${plan.length > 1 ? `<button class="x" data-act="del:plan:${q.id}" aria-label="Удалить">×</button>` : ''}</td></tr>`).join('') +
-        `</tbody></table></div><div class="row"><button class="btn" data-act="add:plan">＋ Новый уровень плана</button>${removedChip('plan')}</div>${fields('sales')}`;
+        plan.map(q => `<tr><td class="mo">${monthSel('pl-' + q.id + '-month', V.plan + ':' + q.id + ':month', q.month)}</td><td class="n">${num('pl-' + q.id + '-liters', V.plan + ':' + q.id + ':liters', q.liters, 'int')}</td>${BT.map((b, i) => `<td class="r calc">${pcs(q.liters * sh[i] / b[2])}</td>`).join('')}<td class="r calc">${nf1.format(sumA(BT.map((b, i) => palOf(q.liters, i))))}</td><td class="r calc">${pcs(capAt(s, Math.max(q.month, p.start_m)))}</td><td>${plan.length > 1 ? `<button class="x" data-act="del:${V.plan}:${q.id}" aria-label="Удалить">×</button>` : ''}</td></tr>`).join('') +
+        `</tbody></table></div><div class="row"><button class="btn" data-act="add:${V.plan}">＋ Новый уровень плана${V.pet ? ' ПЭТ' : ''}</button>${V.pet ? '' : removedChip('plan')}</div>${fields('sales')}`;
     }
     if (t === 'bottle') {
-      const G = !!p.glass, gp = G ? 'g' : '', pr = byF(p, 'p'), shB = byF(p, 'sh'), cols = ['#EA3943', '#F5822A', '#F0B90B', '#8A94A3'], nm = [G ? 'Бутылка' : 'Преформа', 'Крышка', 'Этикетка и «Честный знак»', 'Плёнка и лоток'], mxp = Math.max(1, ...pr);
+      const V = tv(), c = V.c, MXD = V.mix, G = V.G, gp = G ? 'g' : '', pr = byF(p, V.pk), shB = byF(p, V.sh), cols = ['#EA3943', '#F5822A', '#F0B90B', '#8A94A3'], nm = [G ? 'Бутылка' : 'Преформа', 'Крышка', 'Этикетка и «Честный знак»', 'Плёнка и лоток'], mxp = Math.max(1, ...pr);
       const lays = n => n + ' ' + plur(n, 'слой', 'слоя', 'слоёв'), heavy = BT.filter((b, i) => shB[i] > 0 && c.pal[i].byKg < c.pal[i].byH).map(b => b[1]);
       return intro(`Здесь выбирается тара и её цена. Столбик — цена продажи с завода: снизу материалы, зелёная часть остаётся вам.`, `<p>Слои снизу — ${G ? 'бутылка' : 'преформа'}, крышка, этикетка, плёнка с лотком. Зелёная часть — то, что остаётся на зарплаты, аренду, логистику, налоги и прибыль. Цена продажи меняется на вкладке «Продажи и цены». У ПЭТ и у стекла свои цены, вес, размеры и партии закупки: переключение ничего не стирает, можно сравнивать туда и обратно.</p>`) + `
-      <div class="tarasw"><span class="in">${markFor('p:glass', 'opt')}<span class="seg" role="group" aria-label="Тара"><button type="button" data-act="tara:0" aria-pressed="${!G}">ПЭТ-бутылка</button><button type="button" data-act="tara:1" aria-pressed="${G}">Стеклянная бутылка</button></span></span>
-        <span class="tnote">${G ? 'Бутылка покупается готовой — цена за штуку. Крышка своя. Цены и вес стекла сейчас — оценка: впишите данные поставщика.' : 'Бутылка выдувается на своей линии из преформы: цена = вес преформы × цена за килограмм.'}</span></div>` +
+      <div class="tarasw"><span class="in">${markFor('p:glass', 'opt')}<span class="seg" role="group" aria-label="Тара"><button type="button" id="tara-0" data-act="tara:0" aria-pressed="${!p.glass}">ПЭТ-бутылка</button><button type="button" id="tara-1" data-act="tara:1" aria-pressed="${!!p.glass && !MXD}">Стеклянная бутылка</button><button type="button" id="tara-2" data-act="tara:2" aria-pressed="${MXD}">Стекло + ПЭТ</button></span></span>${MXD ? `<label class="petm" for="p-pet_m">ПЭТ продаётся с ${pIn('pet_m')}</label>` : ''}
+        <span class="tnote">${MXD ? 'Стартуем со стекла, с выбранного месяца добавляется ПЭТ. Линия розлива и вода общие. У каждой тары свои доли, цены и план продаж — они на вкладке «Продажи и цены».' : G ? 'Бутылка покупается готовой — цена за штуку. Крышка своя. Цены и вес стекла сейчас — оценка: впишите данные поставщика.' : 'Бутылка выдувается на своей линии из преформы: цена = вес преформы × цена за килограмм.'}</span></div>` + petHint() + tvSwitch() +
       (heavy.length ? `<div class="alert warn"><b>Вес паллеты</b><span>Бутылку ${heavy.join(', ')} ограничивает вес, а не высота: слоёв на паллете меньше, чем вошло бы по высоте. Предел сейчас ${pcs(p.pal_kg)} кг — он задаётся на вкладке «Склад и паллеты».</span></div>` : '') + `
       <div class="colchart">` + BT.map((b, i) => { const parts = [c.bt[i], c.capA, p.label + (+p.chz || 0), p.pack + c.tray[i]], tot = c.m[i], H = Math.round(240 * pr[i] / mxp);
           return `<div class="cc"><span class="cctop">${pr[i]} ₽</span>${colSvg(parts.map((x, j) => [pr[i] ? x / pr[i] : 0, cols[j], nm[j] + ' ' + nf1.format(x) + ' ₽', nf1.format(x)]).concat([[pr[i] ? Math.max(0, 1 - tot / pr[i]) : 0, 'var(--brand)', 'Остаётся ' + nf1.format(pr[i] - tot) + ' ₽', '<b>остаётся ' + nf1.format(pr[i] - tot) + ' ₽ (' + (pr[i] ? Math.round((1 - tot / pr[i]) * 100) : 0) + ' %)</b>']]), H)}<b>${b[1]}</b><span class="ccsub">${shB[i] > 0 ? 'материалы ' + nf1.format(tot) + ' ₽' : 'не продаётся'}</span></div>`; }).join('') +
@@ -2595,18 +2768,18 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <p>Размеры${G ? ', вес и цены стеклянных бутылок' : ' бутылок'} — оценка по типовой таре такого объёма. Впишите данные поставщика: от размеров и веса зависит, сколько встаёт на паллету.</p>${fields('bottle')}`;
     }
     if (t === 'stock') {
-      const sh = byF(p, 'sh'), bp = BT.map((b, i) => c.bpl ? sh[i] / b[2] / c.bpl : 0), pf = s.mats.find(x => x.key === (p.glass ? 'gb' : 'pf'));
-      const alt = S.pallet(Object.assign({}, p, { pal_w: p.pal_w === 800 ? 1000 : 800 })), PN = w => w === 800 ? 'европаллета 1200 × 800' : 'американская 1200 × 1000', selName = PN(p.pal_w), altName = PN(p.pal_w === 800 ? 1000 : 800), lim = x => x.byKg < x.byH ? 'вес' : 'высота';
-      return intro(`Материалы покупаются целыми партиями и заранее; оплата — 15-го числа месяца заказа.`, `<p>Заказ покрывает расход на столько месяцев вперёд, сколько указано в столбце «за сколько месяцев». ${p.glass ? 'Показаны материалы для стеклянной тары; партии для ПЭТ сохранены и вернутся при переключении.' : 'Первая партия крышек едет вместе с линией и приходит в ' + mLabel(3) + '.'}</p>`) + `
+      const V = tv(), cv = V.c, sh = byF(p, V.sh), bp = BT.map((b, i) => cv.bpl ? sh[i] / b[2] / cv.bpl : 0), pf = s.mats.find(x => x.key === (V.G ? 'gb' : 'pf'));
+      const alt = S.pallet(Object.assign({}, p, { pal_w: p.pal_w === 800 ? 1000 : 800 }), V.G ? 1 : 0), PN = w => w === 800 ? 'европаллета 1200 × 800' : 'американская 1200 × 1000', selName = PN(p.pal_w), altName = PN(p.pal_w === 800 ? 1000 : 800), lim = x => x.byKg < x.byH ? 'вес' : 'высота';
+      return intro(`Материалы покупаются целыми партиями и заранее; оплата — 15-го числа месяца заказа.`, `<p>Заказ покрывает расход на столько месяцев вперёд, сколько указано в столбце «за сколько месяцев». ${V.mix ? 'Тары две: в таблице материалы и для стекла, и для ПЭТ.' : p.glass ? 'Показаны материалы для стеклянной тары; партии для ПЭТ сохранены и вернутся при переключении.' : 'Первая партия крышек едет вместе с линией и приходит в ' + mLabel(3) + '.'}</p>`) + `
       <div class="tbl"><table><thead><tr><th>Материал</th><th class="r">Цена</th><th class="r">Партия</th><th class="r">Заказ за сколько месяцев</th><th>Первый заказ</th><th class="r">Транспорт следующих партий, ₽</th><th class="r">Расход в ${ENDL}</th><th class="r">Куплено за период</th></tr></thead><tbody>` +
         matsOn(s).map(mt => `<tr><td><b>${esc(mt.name)}</b></td><td class="r calc">${nf1.format(c.mat[mt.key])} ₽/${mt.unit}</td><td class="n"><span class="in">${num('mt-' + mt.key + '-moq', 'mat:' + mt.key + ':moq', mt.moq, 'int')}<span class="u">${mt.unit}</span></span></td><td class="n">${num('mt-' + mt.key + '-lead', 'mat:' + mt.key + ':lead', mt.lead, 'int')}</td><td class="mo">${monthSel('mt-' + mt.key + '-first', 'mat:' + mt.key + ':first', mt.first)}</td><td class="n">${num('mt-' + mt.key + '-ship', 'mat:' + mt.key + ':ship', mt.ship, 'money')}</td><td class="r calc">${mt.unit === 'кг' ? nf1.format(res.useBy[mt.key][last]) : pcs(res.useBy[mt.key][last])} ${mt.unit}</td><td class="r calc">${pcs(res.ord[mt.key].reduce((a, b) => a + b, 0))} ${mt.unit}</td></tr>`).join('') +
-        `</tbody></table></div><p>Партию ${p.glass ? 'стеклянных бутылок' : 'преформ'} ${pcs(pf.moq)} шт заказывайте в пропорции продаж: ${BT.map((b, i) => sh[i] > 0 ? b[1] + ' — ' + pcs(pf.moq * bp[i]) : '').filter(Boolean).join(', ')} шт. В запасах материалов заморожено до ${mln(k.wcMax)}.</p>
-      <h3>Сколько бутылок встаёт на паллету</h3>
+        `</tbody></table></div>${tvSwitch()}<p>Партию ${V.G ? 'стеклянных бутылок' : 'преформ'} ${pcs(pf.moq)} шт заказывайте в пропорции продаж: ${BT.map((b, i) => sh[i] > 0 ? b[1] + ' — ' + pcs(pf.moq * bp[i]) : '').filter(Boolean).join(', ')} шт. В запасах материалов заморожено до ${mln(k.wcMax)}.</p>
+      <h3>Сколько бутылок встаёт на паллету${V.mix ? ' — ' + V.nm : ''}</h3>
       <p>Считается из размеров бутылки и упаковки: сколько упаковок помещается в слой и сколько слоёв проходит по высоте и по весу. Это оценка простой раскладкой рядами; смешанная раскладка иногда даёт на одну-две упаковки в слое больше.</p>
       <div class="tbl"><table class="pal"><thead><tr><th colspan="3"></th><th colspan="7" class="gh">Выбрана: ${selName}</th><th colspan="3" class="gh">Для сравнения: ${altName}</th></tr>
         <tr><th>Бутылка</th><th class="r">Размер, мм</th><th class="r">В упаковке</th><th class="r gl">Упаковок в слое</th><th class="r">Бутылок в слое</th><th class="r">Слоёв</th><th class="r">Бутылок на паллете</th><th class="r">Вес груза</th><th>Что ограничивает</th><th class="r">Паллет в ${ENDL}</th><th class="r gl">Бутылок на паллете</th><th class="r">Вес груза</th><th>Что ограничивает</th></tr></thead><tbody>` +
-        BT.map((b, i) => { const x = c.pal[i], y = alt[i], df = y.bottles - x.bottles; return `<tr><td><b>${b[1]}</b>${sh[i] > 0 ? '' : notSold}</td><td class="r calc">⌀ ${S.tara(p, 'd', b[0])} × ${S.tara(p, 'h', b[0])}</td><td class="r calc">${S.tara(p, 'pk', b[0])} (${x.pc} × ${x.pr})</td><td class="r calc gl">${x.packs}</td><td class="r calc">${x.perLayer}</td><td class="r calc">${x.layers}</td><td class="r"><b>${pcs(x.bottles)}</b></td><td class="r calc">${pcs(x.kg)} кг</td><td class="calc">${lim(x)}</td><td class="r calc">${nf1.format(x.bottles ? m.prod_l[last] * sh[i] / b[2] / x.bottles : 0)}</td><td class="r calc gl" title="${y.packs} упаковок в слое × ${y.layers} слоёв">${pcs(y.bottles)}${df ? ` <span class="${df > 0 ? 'more' : 'less'}">${df > 0 ? '+' : '−'}${pcs(Math.abs(df))}</span>` : ''}</td><td class="r calc">${pcs(y.kg)} кг</td><td class="calc">${lim(y)}</td></tr>`; }).join('') +
-        `</tbody><tfoot><tr><td colspan="9">Всего паллет в месяц на полном ходу</td><td class="r">${nf1.format(m.pallets[last])}</td><td colspan="3" class="gl"></td></tr></tfoot></table></div>
+        BT.map((b, i) => { const x = cv.pal[i], y = alt[i], df = y.bottles - x.bottles, tg = V.G ? 1 : 0; return `<tr><td><b>${b[1]}</b>${sh[i] > 0 ? '' : notSold}</td><td class="r calc">⌀ ${S.tara(p, 'd', b[0], tg)} × ${S.tara(p, 'h', b[0], tg)}</td><td class="r calc">${S.tara(p, 'pk', b[0], tg)} (${x.pc} × ${x.pr})</td><td class="r calc gl">${x.packs}</td><td class="r calc">${x.perLayer}</td><td class="r calc">${x.layers}</td><td class="r"><b>${pcs(x.bottles)}</b></td><td class="r calc">${pcs(x.kg)} кг</td><td class="calc">${lim(x)}</td><td class="r calc">${nf1.format(x.bottles ? V.prodL[last] * sh[i] / b[2] / x.bottles : 0)}</td><td class="r calc gl" title="${y.packs} упаковок в слое × ${y.layers} слоёв">${pcs(y.bottles)}${df ? ` <span class="${df > 0 ? 'more' : 'less'}">${df > 0 ? '+' : '−'}${pcs(Math.abs(df))}</span>` : ''}</td><td class="r calc">${pcs(y.kg)} кг</td><td class="calc">${lim(y)}</td></tr>`; }).join('') +
+        `</tbody><tfoot><tr><td colspan="9">Всего паллет в месяц на полном ходу${V.mix ? ', обе тары' : ''}</td><td class="r">${nf1.format(m.pallets[last])}</td><td colspan="3" class="gl"></td></tr></tfoot></table></div>
       <div class="notes"><p><b class="lead">Как считается.</b> По выбранной паллете — предел груза ${pcs(p.pal_kg)} кг и ${pcs(p.pal_h)} мм по высоте. Правый блок — справка: сколько встало бы на другой тип при тех же пределах, в расчёт он не идёт. Большая паллета не всегда вмещает больше: слой на ней тяжелее, и по весу проходит меньше слоёв.</p>
       <p><b class="lead">Какую паллету брать.</b> Для сетей — европаллету 1200 × 800: это стандарт приёмки распределительных центров в России. Американская (она же финская) 1200 × 1000 вмещает больше, но её принимают не везде.</p>
       <p><b class="lead">Где что меняется.</b> Размеры, вес бутылок и число штук в упаковке — на вкладке «Бутылка и упаковка». Предел веса груза — ниже: поставьте грузоподъёмность своего штабелёра. 100 оборотных паллет для своего склада уже есть во «Вложениях» — здесь считаются паллеты, которые уезжают к покупателю.</p></div>
@@ -2704,7 +2877,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   function render() { renderHeader(); renderScore(); renderTimeline(); renderTabs(); }
 
   /* ---------- ввод ---------- */
-  const LIST = { staff: 'staff', capex: 'capex', batch: 'batches', plan: 'plan' };
+  const LIST = { staff: 'staff', capex: 'capex', batch: 'batches', plan: 'plan', plan2: 'plan2' };
   const FLD = { type: 'тип', cat: 'раздел', start: 'штук на старте', name: 'название', group: 'группа', salary: 'оклад', from: 'работает с', to: 'работает по', amount: 'сумма', month: 'месяц', day: 'день оплаты', reserve: 'резерв', qty: 'штук', l: 'литров в сутки', price: 'цена', liters: 'план, л в месяц', moq: 'партия', lead: 'заказ за месяцев', first: 'первый заказ', ship: 'транспорт партии' };
   /* порядок строк вложений внутри раздела: тянем за «шашечки» или стрелками с клавиатуры */
   function moveCapex(id, to) { const s = st.s, it = s.capex.find(x => x.id === id); if (!it) return; const cat = it.cat || 'Прочее', sc0 = s.utypes.reduce((a, t) => a + (+t.start || 0) * (+t.price || 0), 0), vis = x => (x.cat || 'Прочее') === cat && !(x.auto && sc0 === 0), list = s.capex.filter(vis), from = list.indexOf(it);
@@ -2735,7 +2908,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     const a = b.split(':'), kind = a[0], id = a[1], field = a[2], f = t.dataset.fmt || 'txt', s = st.s;
     if (kind === 'capex' && field === 'cat') cxOpen.add(t.value);
     let v = t.type === 'checkbox' ? t.checked : (f === 'txt' || f === 'group') ? t.value.trim() : parse(t.value, f);
-    if ((kind === 'contrib' || (kind === 'p' && /^rr\d\d$/.test(id))) && t.value.trim() === '') v = 0; // пустое поле: взноса нет, цена на полке не задана
+    if ((kind === 'contrib' || (kind === 'p' && /^p?rr\d\d$/.test(id))) && t.value.trim() === '') v = 0; // пустое поле: взноса нет, цена на полке не задана
     if (kind === 'lev') { if (v === null) { rerender(); return; } st.lev = st.lev || {}; st.lev[id] = v; persist(); clearTimeout(levT); levT = setTimeout(() => { if (st.tab === 'levers') rerender(); }, 220); return; }
     if (v === null || v === '') { toast('Здесь нужно значение'); rerender(); return; }
     if (typeof v === 'number' && v < 0 && !(kind === 'p' && /idx/.test(id))) { toast('Отрицательные значения не подходят'); rerender(); return; }
@@ -2746,7 +2919,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     const it = s[LIST[kind]].find(x => x.id === id); if (!it) return; const old = it[field];
     if (field === 'day') v = clamp(v, 1, 28); if (field === 'from' && v > it.to) v = it.to; if (field === 'to' && v < it.from) v = it.from;
     if (old === v) { rerender(); return; }
-    const who = kind === 'staff' ? (it.name || 'Сотрудник') : kind === 'capex' ? '«' + it.name + '»' : kind === 'batch' ? 'Партия ' + tOf(s, it.type).name + ' ×' + it.qty : 'План продаж с ' + mLabel(it.month), dz = x => field === 'type' ? tOf(s, x).name : disp(x, f);
+    const who = kind === 'staff' ? (it.name || 'Сотрудник') : kind === 'capex' ? '«' + it.name + '»' : kind === 'batch' ? 'Партия ' + tOf(s, it.type).name + ' ×' + it.qty : (kind === 'plan2' ? 'План продаж ПЭТ с ' : 'План продаж с ') + mLabel(it.month), dz = x => field === 'type' ? tOf(s, x).name : disp(x, f);
     act(field === 'name' ? `Переименовано: ${old} → ${v}` : `${who}, ${FLD[field]}: ${dz(old)} → ${dz(v)}`, () => { it[field] = v; });
   });
   function loadScn(val) { if (val.indexOf('web:') === 0) { openWeb(val.slice(4)); return; } const pub = val.indexOf('pub:') === 0, name = val.replace(/^(pub|my):/, ''), src = name === 'База' && !pub && val === 'База' ? BASE_S : pub ? shared[name] : st.saved[name]; if (!src) return;
@@ -2781,7 +2954,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     const fOn = BT.map((b, i) => i).filter(i => +p['sh' + BT[i][0]] > 0), fl = fOn.map(i => BT[i][1].replace(' л', '')).join(' / ') + ' л'; // форматы, которые продаются
     const units = s.utypes.filter(t => +t.start > 0).map(t => t.start + ' × ' + t.name), bought = s.batches.reduce((q, b) => q + (+b.qty || 0), 0);
     const assume = [
-      { title: 'Продукт и цены', col: 0, rows: [['Тара', dvP('glass', p.glass ? 1 : 0)], ['Доли по литрам: ' + fl, fOn.map(i => pc0(+p['sh' + BT[i][0]])).join(' / ')], ['Цена с завода с НДС: ' + fl, fOn.map(i => nf0.format(+p['p' + BT[i][0]])).join(' / ') + ' ₽'], ['Материалы на бутылку: ' + fl, fOn.map(i => r1(c.m[i])).join(' / ') + ' ₽']] },
+      { title: 'Продукт и цены', col: 0, rows: [['Тара', S.mixOn(p) ? 'Стекло, с ' + mLabel(p.pet_m) + ' ещё и ПЭТ' : dvP('glass', p.glass ? 1 : 0)], ['Доли по литрам: ' + fl, fOn.map(i => pc0(+p['sh' + BT[i][0]])).join(' / ')], ['Цена с завода с НДС: ' + fl, fOn.map(i => nf0.format(+p['p' + BT[i][0]])).join(' / ') + ' ₽'], ['Материалы на бутылку: ' + fl, fOn.map(i => r1(c.m[i])).join(' / ') + ' ₽']] },
       { title: 'Производство', col: 1, rows: [['Установки очистки на старте', units.join(', ') || 'нет'], ['Докупка установок', bought ? bought + ' шт., ' + s.batches.length + ' ' + plur(s.batches.length, 'партия', 'партии', 'партий') : 'не планируется'], ['Мощность очистки в ' + ENDL, pcs(m.cap_l[N - 1]) + ' л в месяц'], ['Линия розлива', pcs(p.bph) + ' бутылок в час, ' + p.hours + ' ч × ' + p.shifts + ' ' + plur(p.shifts, 'смена', 'смены', 'смен')], ['Наибольшая загрузка линии', pc0(k.maxUtil)]] },
       { title: 'Продажи', col: 0, rows: [['Первый месяц продаж', mLabel(p.start_m)], ['План продаж в ' + ENDL, pcs(m.plan_l[N - 1]) + ' л в месяц'], ['Продаём от плана', pc0(p.caution)], ['Оплата покупателей', pc0(p.defer) + ' выручки приходит в следующем месяце']] },
       { title: 'Расходы', col: 1, rows: [['Штат', 'до ' + k.headMax + ' ' + plur(k.headMax, 'человека', 'человек', 'человек') + ', ФОТ ' + mln(m.staff[N - 1]) + ' в месяц'], ['Аренда', rub(p.rent) + ' в месяц'], ['Логистика и бонусы сетям', dvP('logist', p.logist) + ' выручки'], ['Маркетинг', dvP('mkt_pct', p.mkt_pct) + ' выручки и ' + mln(p.mkt_launch) + ' на запуск']] },
@@ -2836,7 +3009,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       case 'pusel': PU.sel = a[1]; focusId = 'pu-sel-' + a[1]; rerenderTab(); break;
       case 'putbl': PU.tbl = !PU.tbl; focusId = 'pu-tbl'; rerenderTab(); break;
       case 'gocx': st.tab = 'capex'; ui.last.prod = 'capex'; saveUi(); cxOpen.add('Установки очистки'); persist(); reveal = 'cx:Установки очистки'; renderTabs(); reveal = null; tabTop(); break;
-      case 'tara': { const v = +a[1] ? 1 : 0; if ((s.p.glass ? 1 : 0) === v) break; act('Тара: ' + dvP('glass', s.p.glass ? 1 : 0) + ' → ' + dvP('glass', v), z => { z.p.glass = v; }); break; }
+      case 'tara': { const v = +a[1] === 2 ? 2 : +a[1] ? 1 : 0, cur = s.p.glass ? (S.mixOn(s.p) ? 2 : 1) : 0, NM = ['ПЭТ-бутылка', 'Стеклянная бутылка', 'Стекло + ПЭТ']; if (cur === v) break; TV = 'g'; focusId = 'tara-' + v;
+        act('Тара: ' + NM[cur] + ' → ' + NM[v], z => { z.p.glass = v ? 1 : 0; z.p.mix = v === 2 ? 1 : 0; if (v === 2 && !(z.plan2 && z.plan2.length)) z.plan2 = [{ id: newId(), month: Math.max(z.p.pet_m, z.p.start_m), liters: 0 }]; }); break; }
+      case 'tv': TV = a[1] === 'p' ? 'p' : 'g'; focusId = 'tv-' + TV; rerenderTab(); break;
+      case 'gopet': TV = 'p'; st.tab = 'sales'; ui.last.sales = 'sales'; saveUi(); persist(); renderTabs(); tabTop(); break;
       case 'info': { const tb = st.tab; if (infoOpen.has(tb)) closeThen($('panel').querySelectorAll('.intro .more'), () => { infoOpen.delete(tb); if (st.tab === tb) renderTabs(); }); else { infoOpen.add(tb); reveal = 'info'; renderTabs(); reveal = null; } break; }
       case 'cx': { const cat = capCats(s)[+a[1]]; if (!cat || e.target.closest('input,select')) break;
         if (cxOpen.has(cat)) closeThen(t.parentNode.querySelectorAll('tr.sub'), () => { cxOpen.delete(cat); if (st.tab === 'capex') renderTabs(); }); else { cxOpen.add(cat); reveal = 'cx:' + cat; renderTabs(); reveal = null; } break; }
@@ -2886,10 +3062,11 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         if (a[1] === 'capex') { const cat = (a[2] !== undefined && capCats(s)[+a[2]]) || 'Прочее', nid = newId(); cxOpen.add(cat); focusId = 'cx-' + nid + '-name';
           act(`Добавлена строка вложений в раздел «${cat}» (сумма пока 0)`, () => { s.capex.push({ id: nid, cat, name: 'Новая строка', amount: 0, month: 2, day: 10, reserve: true, auto: null }); }); }
         if (a[1] === 'batch') { const u = tOf(s, a[2]); act('Добавлена партия: 10 × ' + u.name + ', запуск ' + mLabel(10), () => { s.batches.push({ id: newId(), type: a[2], qty: 10, month: 10 }); }); }
+        if (a[1] === 'plan2') { const arr = s.plan2 || [], last = arr.slice().sort((x, y) => y.month - x.month)[0], mo = last ? Math.min(N, last.month + 6) : Math.max(s.p.pet_m, s.p.start_m), lit = last ? last.liters : 0; act('Добавлен уровень плана продаж ПЭТ с ' + mLabel(mo), z => { (z.plan2 = z.plan2 || []).push({ id: newId(), month: mo, liters: lit }); }); }
         if (a[1] === 'plan') { const last = s.plan.slice().sort((x, y) => y.month - x.month)[0], mo = Math.min(N, last.month + 6); act('Добавлен уровень плана продаж с ' + mLabel(mo), () => { s.plan.push({ id: newId(), month: mo, liters: last.liters }); }); }
         break;
       case 'del': { const arr = s[LIST[a[1]]], it = arr.find(x => x.id === a[2]); if (!it) break;
-        const txt = a[1] === 'staff' ? 'Убран сотрудник: ' + it.name + ', ' + rub(it.salary) : a[1] === 'capex' ? 'Убрана покупка «' + it.name + '», ' + rub(it.amount) : a[1] === 'batch' ? 'Убрана партия ' + tOf(s, it.type).name + ' ×' + it.qty + ' (' + mLabel(it.month) + ')' : 'Убран уровень плана продаж с ' + mLabel(it.month);
+        const txt = a[1] === 'staff' ? 'Убран сотрудник: ' + it.name + ', ' + rub(it.salary) : a[1] === 'capex' ? 'Убрана покупка «' + it.name + '», ' + rub(it.amount) : a[1] === 'batch' ? 'Убрана партия ' + tOf(s, it.type).name + ' ×' + it.qty + ' (' + mLabel(it.month) + ')' : 'Убран уровень плана продаж ' + (a[1] === 'plan2' ? 'ПЭТ ' : '') + 'с ' + mLabel(it.month);
         act(txt, () => { arr.splice(arr.indexOf(it), 1); }); break; }
       case 'copypub': { const i = $('puburl'); selText(i); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(pubUrl).then(() => toast('Ссылка скопирована'), () => toast('Выделите ссылку и скопируйте')); break; }
     }
