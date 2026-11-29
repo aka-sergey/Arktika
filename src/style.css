@@ -358,3 +358,4 @@ input[type=range]{accent-color:var(--brand);height:28px;margin:0;cursor:pointer}
 .sxt>div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0} .sxt span{font-size:12.5px;color:var(--muted)} .sxt b{font:700 22px var(--mono);white-space:nowrap} .sxt em{font-style:normal;font-size:13px;color:var(--ink)} .sxt small{font-size:12.5px;color:var(--muted);margin-top:auto}
 @media (max-width:640px){ .sxt b{font-size:17px} .sxkh label{font-size:15px} .sxkh label b{font-size:18px} .sxm em{font-size:11.5px} .sxk{padding:14px 12px 10px} }
 table.sxg td.g1{background:var(--brand-soft);color:var(--brand);font-weight:600} table.sxg td.g2{background:var(--amber-soft)} table.sxg td.g3{background:var(--red-soft);color:var(--red)} table.sxg{max-width:760px}
+table.plant tr.over td{background:var(--red-soft)} table.plant td.r{white-space:nowrap} table.plant td.n .in input.num{width:84px}

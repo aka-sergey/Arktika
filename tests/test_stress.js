@@ -2,8 +2,8 @@
 require('../src/engine.js'); const S=globalThis.Sim; const fs=require('fs');
 const mk=f=>{const s=S.defaults(); f&&f(s); return s;}, B=(type,qty,month)=>({id:'b'+Math.random(),type,qty,month});
 const SC={ base:mk(), glass:mk(s=>{s.p.glass=1;}), big:mk(s=>{s.p.glass=1; s.batches.push(B('B',60,8)); s.plan.push({id:'p2',month:8,liters:260000}); s.p.shifts=3;}),
-  mix:mk(s=>{Object.assign(s.p,{glass:1,mix:1,pet_m:14,psh03:0,psh05:0.7,psh07:0,psh10:0.3,pp05:85,pp10:130}); s.plan2=[{id:'q',month:14,liters:30000}]; s.batches.push(B('B',10,12));}) };
-try { const d=JSON.parse(fs.readFileSync(process.argv[2]||__dirname+'/../scenarios.json','utf8')).scenarios; Object.keys(d).forEach((n,i)=>{ const z=S.defaults(), s=JSON.parse(JSON.stringify(d[n])); s.p=Object.assign({},z.p,s.p); z.mats.forEach(t=>{ if(!s.mats.find(q=>q.key===t.key)) s.mats.push(t); }); s.contrib=s.contrib||{}; s.batches=s.batches||[]; s.plan2=s.plan2||[]; SC['файл'+(i+1)]=s; }); } catch(e) {}
+  mix:mk(s=>{Object.assign(s.p,{glass:1,mix:1,pet_m:14,psh03:0,psh05:0.7,psh07:0,psh10:0.3,pp05:85,pp10:130}); s.plan=[{id:'q',month:1,liters:25650},{id:'q1',month:12,liters:50000,pet:0.4}]; s.batches.push(B('B',10,12));}) };
+try { const d=JSON.parse(fs.readFileSync(process.argv[2]||__dirname+'/../scenarios.json','utf8')).scenarios; Object.keys(d).forEach((n,i)=>{ const z=S.defaults(), s=JSON.parse(JSON.stringify(d[n])); s.p=Object.assign({},z.p,s.p); z.mats.forEach(t=>{ if(!s.mats.find(q=>q.key===t.key)) s.mats.push(t); }); s.contrib=s.contrib||{}; s.batches=s.batches||[]; SC['файл'+(i+1)]=s; }); } catch(e) {}
 let bad=0; const fail=t=>{ bad++; if (bad<15) console.log('НЕ СОШЛОСЬ:',t); };
 for (const n of Object.keys(SC)) { const s=SC[n], before=JSON.stringify(s), o=S.stressDefaults(s), r=S.stress(s,o), m=r.res.m, p=r.z.p, SK=S.skus(p); let w=0;
   for (let k=0;k<S.N;k++) { const net=SK.reduce((q,z)=>q+m[z.bk][k]*p[z.pk],0)*S.idxP(p,k+1); w=Math.max(w,Math.abs(m.rev_net[k]-net),Math.abs(m.vat[k]-net*m.vat_rate[k]),Math.abs(m.rev[k]-net*(1+m.vat_rate[k]))); }

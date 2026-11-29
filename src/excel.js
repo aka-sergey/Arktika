@@ -78,9 +78,9 @@
     ['С месяца №', 'План, литров в месяц'].forEach((t, k) => put(wsP, L(k + 1) + 4, t, { kind: 'head' }));
     const plan = s.plan.slice().sort((a, b) => a.month - b.month), q0 = 5, q1 = q0 + plan.length + SP - 1;
     for (let r = q0; r <= q1; r++) { const e = plan[r - q0]; put(wsP, 'A' + r, e ? e.month : null, { kind: 'input', fmt: 'int' }); put(wsP, 'B' + r, e ? e.liters : null, { kind: 'input', fmt: 'int' }); }
-    const MX = S.mixOn(p), plan2 = MX ? (s.plan2 || []).slice().sort((a, b) => a.month - b.month) : [], q2 = q0 + plan2.length + SP - 1; // две тары: план ПЭТ — в столбцах D:E того же листа
-    if (MX) { put(wsP, 'D3', 'ПЭТ: продаётся с месяца, указанного на листе «Кейс»; уровни раньше него не действуют, разгона нет', { kind: 'note' }); ['ПЭТ: с месяца №', 'ПЭТ: план, литров в месяц'].forEach((x, k) => put(wsP, L(k + 4) + 4, x, { kind: 'head' }));
-      for (let r = q0; r <= q2; r++) { const e = plan2[r - q0]; put(wsP, 'D' + r, e ? e.month : null, { kind: 'input', fmt: 'int' }); put(wsP, 'E' + r, e ? e.liters : null, { kind: 'input', fmt: 'int' }); } wsP.getColumn(4).width = 18; wsP.getColumn(5).width = 28; }
+    const MX = S.mixOn(p); // две тары: у каждого уровня плана — доля ПЭТ в литрах, столбец C
+    if (MX) { put(wsP, 'C4', 'Доля ПЭТ в литрах', { kind: 'head' }); put(wsP, 'D4', 'Работает с месяца ввода ПЭТ (лист «Кейс»); до него весь план — стекло', { kind: 'note' });
+      for (let r = q0; r <= q1; r++) { const e = plan[r - q0]; put(wsP, 'C' + r, e ? (e.pet == null ? 0.5 : Math.max(0, Math.min(1, +e.pet || 0))) : null, { kind: 'input', fmt: 'pct' }); } wsP.getColumn(3).width = 20; }
     wsP.getColumn(1).width = 16; wsP.getColumn(2).width = 26;
 
     /* ---------- главный лист ---------- */
@@ -146,7 +146,7 @@
     });
     r++;
     // ссылки на листы-списки
-    const RS = (c) => `${q('Персонал')}${c}`, V = c => `${q('Вложения')}$${c}$${c0}:$${c}$${c1}`, U = c => `${q('Установки')}$${c}$${u0}:$${c}$${u1}`, PL = c => `${q('Продажи')}$${c}$${q0}:$${c}$${q1}`, PL2 = c => `${q('Продажи')}$${c}$${q0}:$${c}$${q2}`;
+    const RS = (c) => `${q('Персонал')}${c}`, V = c => `${q('Вложения')}$${c}$${c0}:$${c}$${c1}`, U = c => `${q('Установки')}$${c}$${u0}:$${c}$${u1}`, PL = c => `${q('Продажи')}$${c}$${q0}:$${c}$${q1}`;
     
     band(ws, r, 'Расчёт по месяцам — любую белую ячейку можно перебить фактом', 2, C0 + N - 1); r++;
     const T0 = r;
@@ -172,9 +172,9 @@
     row('ramp', 'Разгон продаж × осторожность', '%', (i, c) => `=IF(${M(c)}<${P.start_m},0,IF(${M(c)}=${P.start_m},${P.ramp1}*${P.first_share},IF(${M(c)}=${P.start_m}+1,${P.ramp2},IF(${M(c)}=${P.start_m}+2,${P.ramp3},1))))*${P.caution}`, 'pct', null, null);
     if (MX) { /* две тары: 1 — стекло, 2 — ПЭТ. Вода и линия общие: при нехватке обе тары урезаются в одной пропорции */
       const fgN = `(1+${P.fg_days}/30)`, bw = c => `(${X(c, 'want1')}*${P.bpl}+${X(c, 'want2')}*${P.bpl2})*${X(c, 'kw')}`;
-      row('plan1_l', 'План продаж стекла', 'л', (i, c) => `=${X(c, 'plan_base')}*${X(c, 'ramp')}`, 'int');
-      row('plan2_base', 'План продаж ПЭТ на полном ходу (лист «Продажи»)', 'л', (i, c) => `=IFERROR(INDEX(${PL2('E')},MATCH(${M(c)},${PL2('D')},1)),0)`, 'int', null, null);
-      row('plan2_l', 'План продаж ПЭТ (с месяца ввода ПЭТ, без разгона)', 'л', (i, c) => `=IF(AND(${M(c)}>=${P.pet_m},${M(c)}>=${P.start_m}),${X(c, 'plan2_base')}*${P.caution},0)`, 'int');
+      row('pet_sh', 'Доля ПЭТ в плане (лист «Продажи»; до месяца ввода ПЭТ — ноль)', '%', (i, c) => `=IF(${M(c)}>=${P.pet_m},IFERROR(INDEX(${PL('C')},MATCH(${M(c)},${PL('A')},1)),0),0)`, 'pct', null, null);
+      row('plan1_l', 'План продаж стекла', 'л', (i, c) => `=${X(c, 'plan_base')}*${X(c, 'ramp')}*(1-${X(c, 'pet_sh')})`, 'int');
+      row('plan2_l', 'План продаж ПЭТ', 'л', (i, c) => `=${X(c, 'plan_base')}*${X(c, 'ramp')}*${X(c, 'pet_sh')}`, 'int');
       row('plan_l', 'План продаж всего', 'л', (i, c) => `=${X(c, 'plan1_l')}+${X(c, 'plan2_l')}`, 'int');
       R.fg1_l = r + 11; R.fg2_l = r + 12; // строки складов готовой воды — ниже, нужны для ссылки на прошлый месяц
       row('want1', 'Нужно разлить стекла (план + целевой запас − склад)', 'л', (i, c, pc) => `=MAX(0,${X(c, 'plan1_l')}*${fgN}-${pc ? pc + R.fg1_l : 0})`, 'int');

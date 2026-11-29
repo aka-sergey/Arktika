@@ -30,10 +30,11 @@ const SC={
  only075: mk(s=>{s.p.glass=1; s.p.sh03=0;s.p.sh05=0;s.p.sh07=1;s.p.sh10=0; s.p.pal_w=1000;}),
  chz: mk(s=>{s.p.label=7.5; s.p.chz=1.22; s.p.rr05=289; s.p.am_eq=8;}),
  chz_old: mk(s=>{s.p.label=10; delete s.p.chz;}),
- mix: mk(s=>{Object.assign(s.p,{glass:1,mix:1,pet_m:14,psh03:0,psh05:0.7,psh07:0,psh10:0.3,fg_days:7,pp05:85,pp10:130}); s.plan2=[{id:'q',month:14,liters:30000},{id:'q2',month:30,liters:60000}]; s.batches.push(B('B',10,12));}),
- mix_water: mk(s=>{Object.assign(s.p,{glass:1,mix:1,pet_m:10,tray:12}); s.plan2=[{id:'q',month:10,liters:90000}];}),
- mix_line: mk(s=>{Object.assign(s.p,{glass:1,mix:1,pet_m:10,bph:300,psh03:0.2,psh05:0.3,psh07:0.2,psh10:0.3}); s.plan2=[{id:'q',month:8,liters:20000}]; s.batches.push(B('B',20,8));}),
- mix_empty: mk(s=>{Object.assign(s.p,{glass:1,mix:1}); s.plan2=[];}),
+ mix: mk(s=>{Object.assign(s.p,{glass:1,mix:1,pet_m:14,psh03:0,psh05:0.7,psh07:0,psh10:0.3,fg_days:7,pp05:85,pp10:130}); s.plan=[{id:'q',month:1,liters:25650},{id:'q1',month:12,liters:50000,pet:0.4},{id:'q2',month:30,liters:60000,pet:0.7}]; s.batches.push(B('B',10,12));}),
+ mix_water: mk(s=>{Object.assign(s.p,{glass:1,mix:1,pet_m:10,tray:12}); s.plan=[{id:'q',month:1,liters:90000,pet:0.5}];}),
+ mix_line: mk(s=>{Object.assign(s.p,{glass:1,mix:1,pet_m:10,bph:300,psh03:0.2,psh05:0.3,psh07:0.2,psh10:0.3}); s.plan=[{id:'q',month:1,liters:70000,pet:0.3}]; s.batches.push(B('B',20,8));}),
+ mix_def: mk(s=>{Object.assign(s.p,{glass:1,mix:1});}),
+ mix_zero: mk(s=>{Object.assign(s.p,{glass:1,mix:1}); s.plan.forEach(x=>{x.pet=0;});}),
  pallets: mk(s=>{Object.assign(s.p,{pal_w:1000,pal_h:1400,pal_kg:600,d03:58,h03:180,pk03:20,d05:68,h05:230,pk05:6,d10:88,h10:290,pk10:8,pallet_price:700,stretch_per:0.5,stretch_price:350,sh03:0.3,sh05:0.3,sh10:0.4});}),
 };
 (async()=>{ const out={};

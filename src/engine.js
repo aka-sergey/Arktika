@@ -36,7 +36,8 @@
         // тара: 0 — ПЭТ (преформа + выдув), 1 — стекло (готовая бутылка). Цены и вес стекла — оценки, уточнить у поставщика
         glass: 0, tray: 0,
         /* две тары сразу: mix = 1 (и glass = 1) — стекло с первого месяца продаж, ПЭТ добавляется с месяца pet_m. У ПЭТ свои доли по объёмам (psh), отпускные цены (pp),
-           цены на полке (prr) и свой план продаж в литрах — список plan2. Пока mix = 0, ничего из этого в расчёте не участвует */
+           и цены на полке (prr). План продаж один, общий: у каждого его уровня есть доля ПЭТ в литрах (поле pet, по умолчанию половина) — с месяца pet_m
+           эта доля плана уходит в ПЭТ, остальное в стекло; до pet_m весь план — стекло. Пока mix = 0, ничего из этого в расчёте не участвует */
         mix: 0, pet_m: 13, psh03: 0, psh05: 0.6, psh07: 0, psh10: 0.4, pp03: 50, pp05: 70, pp07: 90, pp10: 110, prr03: 0, prr05: 0, prr07: 0, prr10: 0,
         gb03: 14, gb05: 17, gb07: 21.24, gb10: 30, gw03: 220, gw05: 300, gw07: 400, gw10: 520, gcap: 3.5,
         gd03: 60, gh03: 170, gpk03: 12, gd05: 65, gh05: 215, gpk05: 12, gd07: 82, gh07: 232, gpk07: 6, gd10: 82, gh10: 270, gpk10: 6
@@ -89,7 +90,6 @@
       ].map(a => ({ id: id(), cat: a[0], name: a[1], amount: a[2], month: a[3], day: a[4], reserve: a[5], auto: a[6] || null })),
       batches: [],
       plan: [{ id: id(), month: 1, liters: 25650 }],
-      plan2: [], // план продаж ПЭТ, когда тары две
       mats: [
         { key: 'cap', name: 'Крышки', unit: 'шт', moq: 60000, lead: 3, first: 2, ship: 0, arrive1: 3 },
         { key: 'pf', name: 'Преформы', unit: 'шт', moq: 60000, lead: 1, first: 3, ship: 0, arrive1: 0 },
@@ -157,7 +157,7 @@
     const p = s.p, pr = prices(p), bpl = pr.bpl;
     const Z = () => new Array(N).fill(0);
     const keys = ['startL', 'pallets', 'newL', 'cap_l', 'plan_l', 'prod_l', 'sold_l', 'fg_l', 'lost_l', 'line_util', 'b03', 'b05', 'b07', 'b10', 'bottles', 'prod_b', 'use_pcs',
-      'plan1_l', 'prod1_l', 'sold1_l', 'fg1_l', 'plan2_l', 'prod2_l', 'sold2_l', 'fg2_l', 'q03', 'q05', 'q07', 'q10', 'use2_pcs', // две тары: 1 — стекло, 2 — ПЭТ; q — проданные бутылки ПЭТ
+      'pet_sh', 'plan1_l', 'prod1_l', 'sold1_l', 'fg1_l', 'plan2_l', 'prod2_l', 'sold2_l', 'fg2_l', 'q03', 'q05', 'q07', 'q10', 'use2_pcs', // две тары: 1 — стекло, 2 — ПЭТ; q — проданные бутылки ПЭТ
      
       'rev', 'receipts', 'rec_ytd', 'osn', 'vat_rate', 'vat', 'vat_in', 'rev_net', 'materials', 'energy', 'staff', 'rent', 'maint', 'other', 'mkt', 'logist', 'returns', 'opex', 'ebitda', 'usn', 'profit',
       'capex_sched', 'new_pay', 'contingency', 'capex', 'wc_pay', 'wc_use', 'wc', 'wc_cum', 'cf', 'cum_cf', 'contrib', 'reserve', 'fixed', 'need', 'payout', 'cash', 'inv_cum', 'headcount'];
@@ -166,7 +166,7 @@
     const idxc = i => idxC(p, i), idxp = i => idxP(p, i);
     const lineCapB = p.bph * p.hours * p.shifts * p.wdays * p.eff, lineCapL = bpl ? lineCapB / bpl : 0;
     const plan = s.plan.slice().sort((a, b) => a.month - b.month);
-    const MX = pr.mix, pt = pr.pet, bpl2 = MX ? pt.bpl : 0, plan2 = MX ? (s.plan2 || []).slice().sort((a, b) => a.month - b.month) : [];
+    const MX = pr.mix, pt = pr.pet, bpl2 = MX ? pt.bpl : 0, petOf = z => z.pet == null ? 0.5 : Math.max(0, Math.min(1, +z.pet || 0)); // доля ПЭТ в уровне плана
     const UT = {}; s.utypes.forEach(t => { UT[t.id] = t; });
     const startCost = s.utypes.reduce((a, t) => a + (+t.start || 0) * (+t.price || 0), 0), startL = s.utypes.reduce((a, t) => a + (+t.start || 0) * (+t.l || 0), 0);
     const bL = b => (UT[b.type] ? +UT[b.type].l : 0) || 0, bP = b => (UT[b.type] ? +UT[b.type].price : 0) || 0;
@@ -183,10 +183,10 @@
       let base = 0; plan.forEach(st => { if (st.month <= i) base = +st.liters || 0; });
       const st = p.start_m, ramp = i < st ? 0 : i === st ? p.ramp1 * p.first_share : i === st + 1 ? p.ramp2 : i === st + 2 ? p.ramp3 : 1;
       m.plan_l[k] = base * ramp * p.caution;
-      if (MX) { /* две тары. Вода и линия общие: если на оба плана не хватает воды или линия не успевает, обе тары урезаются в одной пропорции.
-                   ПЭТ продаётся с месяца pet_m (и не раньше старта продаж), без разгона: его разгон задаётся уровнями плана */
-        let base2 = 0; plan2.forEach(z => { if (z.month <= i) base2 = +z.liters || 0; });
-        const pl1 = m.plan_l[k], pl2 = (i >= p.pet_m && i >= st) ? base2 * p.caution : 0;
+      if (MX) { /* две тары. План один: с месяца pet_m доля ПЭТ текущего уровня плана уходит в ПЭТ, остальное — в стекло; до pet_m весь план — стекло.
+                   Вода и линия общие: если воды не хватает или линия не успевает, обе тары урезаются в одной пропорции */
+        let shp = 0.5; plan.forEach(z => { if (z.month <= i) shp = petOf(z); });
+        const se = i >= p.pet_m ? shp : 0, pl1 = m.plan_l[k] * (1 - se), pl2 = m.plan_l[k] * se; m.pet_sh[k] = se;
         const w1 = Math.max(0, pl1 * (1 + p.fg_days / 30) - fg), w2 = Math.max(0, pl2 * (1 + p.fg_days / 30) - fg2), W = w1 + w2;
         const kw = W > 0 ? Math.min(m.cap_l[k], W) / W : 0, bw = (w1 * bpl + w2 * bpl2) * kw; // бутылок к розливу после ограничения по воде
         m.line_util[k] = lineCapB ? bw / lineCapB : 0;
@@ -340,7 +340,7 @@
       lastInvM: (() => { let r = 0; for (let q = 0; q < N; q++) if (m.need[q] + m.contrib[q] > 0) r = q + 1; return r; })(),
       cumEnd: m.cum_cf[N - 1], cashEnd: m.cash[N - 1], payout: sum(m.payout), maxUtil: Math.max.apply(null, m.line_util), wcMax: Math.max.apply(null, m.wc_cum),
       opexTotal: sum(m.opex), capexTotal: sum(m.capex), fotTotal: sum(m.staff), headMax: Math.max.apply(null, m.headcount),
-      osnM: firstIdx(q => m.osn[q] > 0), vat7M: firstIdx(q => !m.osn[q] && m.vat_rate[q] > p.vat_rate + 1e-9), lostL: sum(m.lost_l), sharesOk: Math.abs(shOf(p).reduce((q, v) => q + v, 0) - 1) < 1e-4, shares2Ok: !MX || !plan2.some(z => +z.liters > 0) || Math.abs(shOf(p, 'psh').reduce((q, v) => q + v, 0) - 1) < 1e-4,
+      osnM: firstIdx(q => m.osn[q] > 0), vat7M: firstIdx(q => !m.osn[q] && m.vat_rate[q] > p.vat_rate + 1e-9), lostL: sum(m.lost_l), sharesOk: Math.abs(shOf(p).reduce((q, v) => q + v, 0) - 1) < 1e-4, shares2Ok: !MX || !plan.some(z => +z.liters > 0 && petOf(z) > 0) || Math.abs(shOf(p, 'psh').reduce((q, v) => q + v, 0) - 1) < 1e-4,
       cost: pr, lineCapB
     };
     const al = [];
