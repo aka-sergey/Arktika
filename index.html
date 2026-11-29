@@ -2863,7 +2863,13 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <div class="tbl"><table class="plant"><thead><tr><th>С месяца</th><th class="r">План${V.mix ? ' всего' : ''}, литров в месяц</th>${V.mix ? '<th class="r">Доля ПЭТ</th><th class="r">Стекло, л</th><th class="r">ПЭТ, л</th>' : BT.map(b => `<th class="r">${b[1]}, бут.</th>`).join('')}<th class="r">Паллет в месяц</th><th class="r">Мощность, л</th><th class="r">Запас мощности</th><th></th></tr></thead><tbody>` + planRows + `</tbody></table></div>` +
         (over ? `<div class="alert err"><b>План выше мощности</b><span>В отмеченных уровнях столько продать не получится: расчёт урежет продажи до мощности${V.mix ? ', обе тары в одной пропорции' : ''}. Снизьте план или добавьте установки на вкладке «Производство».</span></div>` : `<p class="tnote2">Все уровни плана помещаются в мощность.</p>`) +
         `<div class="row"><button class="btn" data-act="add:plan">＋ Новый уровень плана</button>${removedChip('plan')}</div>`;
-      return (V.mix ? planBlock + tvSwitch() + cards : cards + planBlock) + fields('sales');
+      /* при двух тарах — тот же план в бутылках: литры каждой тары × доля формата ÷ объём бутылки */
+      const SKs = V.mix ? S.skus(p).filter(z => +p[z.sk] > 0) : [];
+      const btl = !V.mix ? '' : `<h3>Сколько это бутылок в месяц</h3><p>Тот же план, пересчитанный в бутылки: литры каждой тары × доля формата ÷ объём бутылки. Это план на полном ходу; если уровень выше мощности, продано будет меньше.</p>
+      <div class="tbl"><table class="plant"><thead><tr><th>С месяца</th>${SKs.map(z => `<th class="r">${z.f[2]} ${z.pet ? 'ПЭТ' : 'стекло'}</th>`).join('')}<th class="r">Стекло, бут.</th><th class="r">ПЭТ, бут.</th><th class="r">Всего бутылок</th></tr></thead><tbody>` +
+        plan.map((q, idx) => { const lit = +q.liters || 0, se = nextM(idx) > p.pet_m ? petOf(q) : 0, v = SKs.map(z => lit * (z.pet ? se : 1 - se) * (+p[z.sk] || 0) / z.f[1]), g = sumA(v.filter((x, i) => !SKs[i].pet)), pt = sumA(v.filter((x, i) => SKs[i].pet));
+          return `<tr><td>${mLabel(q.month)}</td>${v.map((x, i) => `<td class="r calc">${SKs[i].pet && !se ? '—' : pcs(x)}</td>`).join('')}<td class="r">${pcs(g)}</td><td class="r">${se ? pcs(pt) : '—'}</td><td class="r"><b>${pcs(g + pt)}</b></td></tr>`; }).join('') + `</tbody></table></div>`;
+      return (V.mix ? planBlock + btl + tvSwitch() + cards : cards + planBlock) + fields('sales');
     }
     if (t === 'bottle') {
       const V = tv(), c = V.c, MXD = V.mix, G = V.G, gp = G ? 'g' : '', pr = byF(p, V.pk), shB = byF(p, V.sh), cols = ['#EA3943', '#F5822A', '#F0B90B', '#8A94A3'], nm = [G ? 'Бутылка' : 'Преформа', 'Крышка', 'Этикетка и «Честный знак»', 'Плёнка и лоток'], mxp = Math.max(1, ...pr);
