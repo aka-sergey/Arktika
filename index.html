@@ -353,6 +353,23 @@ table.put{max-width:920px} table.put td.r{white-space:nowrap} table.put tr.sum t
 .alert span{min-width:0} .alert .lnk{white-space:normal;text-align:left;margin-left:0} @media (max-width:640px){ #panel .alert{flex-wrap:wrap;gap:2px 10px} }
 .tvsw .tnote{flex:0 1 auto}
 .pbars.wide .pbrow{grid-template-columns:116px minmax(0,1fr) 168px} .pbars.wide .pbrow>b{font-size:14.5px} @container (max-width:640px){ .pbars.wide .pbrow{grid-template-columns:96px minmax(0,1fr)} .pbars.wide .pbrow>b{font-size:13px} }
+/* ===== Стресс-тест ===== */
+table.sxin td.n .in input.num{width:96px} table.sxin td,table.sxtb td{white-space:nowrap} table.sxin td:first-child,table.sxtb td:first-child{white-space:normal}
+.sxr .sxrg{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 220px} .sxrg input[type=range]{flex:1 1 140px;min-width:0} .sxrg output{font:600 15px var(--mono);min-width:54px;text-align:right}
+input[type=range]{accent-color:var(--brand);height:28px;margin:0;cursor:pointer}
+.sxk{border:1px solid var(--line);border-radius:10px;padding:16px 18px 12px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.sxkh{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between} .sxkh label{font-size:17px;font-weight:600} .sxkh label b{font-family:var(--mono);font-size:22px;color:var(--brand);margin:0 2px}
+.sxtrack{position:relative;padding-bottom:46px} .sxtrack input[type=range]{width:100%;display:block}
+.sxmarks{position:absolute;left:8px;right:8px;top:27px;height:44px;pointer-events:none} .sxm{position:absolute;top:0;width:0}
+.sxm i{position:absolute;left:-1px;top:0;width:2px;height:8px;background:var(--amber)} .sxm em{position:absolute;top:10px;font-style:normal;font-size:12.5px;font-weight:600;color:var(--amber);white-space:nowrap}
+.sxm.c em{left:0;transform:translateX(-50%)} .sxm.l em{left:-6px} .sxm.r em{right:-6px} .sxm.zero i{background:var(--red)} .sxm.zero em{color:var(--red)} .sxm.pay em{top:27px}
+.sxscale{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+.alert.sxv{flex-wrap:wrap;gap:2px 12px;font-size:15px;padding:12px 14px} .alert.sxv b{font-size:15px;white-space:normal} .alert.sxv.good{background:var(--brand-soft);border-color:color-mix(in srgb,var(--brand) 35%,transparent)} .alert.sxv.good b{color:var(--brand)} .alert.sxv.bad{background:var(--red-soft);border-color:color-mix(in srgb,var(--red) 40%,transparent)} .alert.sxv.bad b{color:var(--red)}
+#stx-out{display:flex;flex-direction:column;gap:14px}
+.sxt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px} @media (max-width:900px){ .sxt{grid-template-columns:repeat(2,minmax(0,1fr))} }
+.sxt>div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0} .sxt span{font-size:12.5px;color:var(--muted)} .sxt b{font:700 22px var(--mono);white-space:nowrap} .sxt em{font-style:normal;font-size:13px;color:var(--ink)} .sxt small{font-size:12.5px;color:var(--muted);margin-top:auto}
+@media (max-width:640px){ .sxt b{font-size:17px} .sxkh label{font-size:15px} .sxkh label b{font-size:18px} .sxm em{font-size:11.5px} .sxk{padding:14px 12px 10px} }
+table.sxg td.g1{background:var(--brand-soft);color:var(--brand);font-weight:600} table.sxg td.g2{background:var(--amber-soft)} table.sxg td.g3{background:var(--red-soft);color:var(--red)} table.sxg{max-width:760px}
 
 </style>
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('vodaGame.theme')==='dark'?'dark':'light')}catch(e){document.documentElement.setAttribute('data-theme','light')}</script>
@@ -1275,7 +1292,18 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       const v = f.logist + f.returns + f.mktVar, fix = f.cost - f.dep - v, tau = f.ebitda > 0 ? f.tax / f.ebitda : u.tau;
       const n0 = (f.dep / Math.max(0.05, 1 - tau) + fix) / Math.max(1e-9, 1 - v / f.net); out[f.key] = f.rrp > 0 ? f.rrp * n0 / f.net / u.ipR : null; });
     return out; }
-  g.Sim = { stress, stressDefaults, stressScn, stressNet, stressLimits, stressLevel, stressZero, SGB, unit, unitPeriods, depr, skus, mixOn, investSplit, CAP_MAIN, N, MONTHS, DAYS, MON, dayOf, dateOf, defaults, sim, prices, pallet, PACK, id, matOn, tara, irrOf, idxC, idxP, FMT, shOf };
+  /* тот же порог «бутылка в ноль», но доведённый до точности двумя шагами пересчёта всего сценария: цена на полке в уровне цен старта,
+     остальные бутылки — на максимуме, период — пятый год. null — бутылка в пятом году не продаётся */
+  function stressZeroRR(s, o) {
+    const b = stress(s, o, 1), P = unitPeriods(b.res).y5, u = unit(b.z, b.res, P[0], P[1]), lin = stressZero(u, o), out = {};
+    u.fm.forEach(f => { if (!(f.share > 0) || !(f.sold > 0) || lin[f.key] == null) { out[f.key] = null; return; }
+      let x0 = +o.rr[f.key], y0 = f.profit, x1 = lin[f.key];
+      for (let it = 0; it < 3 && x1 > 0; it++) { const o2 = JSON.parse(JSON.stringify(o)); o2.rr[f.key] = x1; const r2 = stress(s, o2, 1), y1 = unit(r2.z, r2.res, P[0], P[1]).fm.find(x => x.key === f.key).profit;
+        if (Math.abs(y1) < 0.005 || y1 === y0) break; const x2 = x1 - y1 * (x1 - x0) / (y1 - y0); x0 = x1; y0 = y1; x1 = x2; }
+      out[f.key] = x1 > 0 ? x1 : null; });
+    return out;
+  }
+  g.Sim = { stressZeroRR, stress, stressDefaults, stressScn, stressNet, stressLimits, stressLevel, stressZero, SGB, unit, unitPeriods, depr, skus, mixOn, investSplit, CAP_MAIN, N, MONTHS, DAYS, MON, dayOf, dateOf, defaults, sim, prices, pallet, PACK, id, matOn, tara, irrOf, idxC, idxP, FMT, shOf };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* ===== СПРАВОЧНИК ПАРАМЕТРОВ: подписи, единицы, формат, подсказки (общий для экрана и Excel) ===== */
@@ -2348,7 +2376,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   }
 
   /* ---------- вкладки ---------- */
-  const TABS = [['summary', 'Резюме'], ['charts', 'Графики'], ['price', 'Структура цены'], ['people', 'Люди'], ['capex', 'Вложения'], ['units', 'Установки и линия'], ['sales', 'Продажи и цены'], ['bottle', 'Бутылка и упаковка'], ['stock', 'Склад и паллеты'], ['costs', 'Расходы'], ['money', 'Налоги и инвестор'], ['levers', 'Рычаги'], ['scn', 'Сценарии'], ['journal', 'Журнал'], ['rules', 'Правила игры']];
+  const TABS = [['summary', 'Резюме'], ['charts', 'Графики'], ['price', 'Структура цены'], ['stress', 'Стресс-тест'], ['people', 'Люди'], ['capex', 'Вложения'], ['units', 'Установки и линия'], ['sales', 'Продажи и цены'], ['bottle', 'Бутылка и упаковка'], ['stock', 'Склад и паллеты'], ['costs', 'Расходы'], ['money', 'Налоги и инвестор'], ['levers', 'Рычаги'], ['scn', 'Сценарии'], ['journal', 'Журнал'], ['rules', 'Правила игры']];
   const CATS = ['Линии розлива', 'Установки очистки', 'Ремонт', 'Вспомогательное оборудование цеха', 'Пресс-формы', 'Техника и мебель', 'Разрешения и бренд', 'Прочее'];
   const BT = S.FMT.map(f => [f[0], f[2], f[1]]); // форматы бутылки: ключ, подпись, литров
   const byF = (p, pre) => BT.map(b => +p[pre + b[0]] || 0), sumA = a => a.reduce((q, v) => q + v, 0), notSold = '<span class="tag">не продаётся</span>';
@@ -2683,12 +2711,86 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <div class="row"><button type="button" class="btn sm" id="pu-tbl" data-act="putbl" aria-expanded="${!!PU.tbl}">${PU.tbl ? 'Скрыть таблицу' : 'Все статьи таблицей'}</button></div>${full}
       <h3>Как посчитано</h3>${notes}${fields('unit')}`;
   }
+  /* ---------- стресс-тест: обратный счёт от цены на полке — «Итог → Стресс-тест». Вводные лежат в сценарии (s.stress), на его деньги не влияют ---------- */
+  let STC = { res: null, key: '' }; // пороги считаются один раз на набор вводных и сценарий
+  const SXK = [30, 130]; // границы шкалы уровня цен, % от максимальных
+  function stx() { const s = st.s, d = S.stressDefaults(s), o = s.stress || {}, nv = (v, dv) => v == null || v === '' || isNaN(+v) ? dv : +v;
+    const r = { k: nv(o.k, 1) > 0 ? nv(o.k, 1) : 1, T: clamp(Math.round(nv(o.T, 36)), 6, N), rvat: d.rvat, mg: clamp(nv(o.mg, d.mg), 0, 0.9), mp: clamp(nv(o.mp, d.mp), 0, 0.9), gcap: nv(o.gcap, d.gcap), gb: {}, pf_kg: nv(o.pf_kg, d.pf_kg), pcap: nv(o.pcap, d.pcap), rr: {} };
+    BT.forEach(b => { r.gb[b[0]] = nv(o.gb && o.gb[b[0]], d.gb[b[0]]); }); S.skus(s.p).forEach(z => { const v = o.rr ? +o.rr[z.id] : 0; r.rr[z.id] = v > 0 ? v : d.rr[z.id]; }); return r; }
+  function stxSet(path, v) { const s = st.s, o = s.stress = s.stress || {}, a = path.split(':'); if (a.length === 2) (o[a[0]] = o[a[0]] || {})[a[1]] = v; else o[a[0]] = v; persist(); }
+  function stxCalc(o) { const key = JSON.stringify([o.T, o.mg, o.mp, o.gcap, o.gb, o.pf_kg, o.pcap, o.rr]);
+    if (STC.res !== res || STC.key !== key) STC = { res, key, lim: S.stressLimits(st.s, o), zero: S.stressZeroRR(st.s, o), grid: null, gridOn: !!STC.gridOn };
+    return STC; }
+  const sxP = v => trim(v * 100, 1) + ' %', sxR = v => nf0.format(Math.round(v)) + ' ₽', sx1 = v => nf1.format(Math.abs(v) < 0.05 ? 0 : v).replace('-', '−');
+  const sxName = (z, mixed) => z.f[2].replace(' ', ' ') + (mixed ? (z.pet ? ' ПЭТ' : ' стекло') : '');
+  /* всё, что меняется при движении шкалы: вывод, итоги, бутылки. Перерисовывается на каждом шаге, сама шкала остаётся на месте */
+  function stxOut(o) {
+    const s = st.s, C = stxCalc(o), lim = C.lim, cur = S.stress(s, o), k = cur.k, bk = res.k, P = S.unitPeriods(cur.res).y5, u = S.unit(cur.z, cur.res, P[0], P[1]), mixed = u.mix, T = lim.T;
+    const fm = u.fm.filter(f => f.share > 0), pb = k.paybackM, room = lim.kT != null ? 1 - lim.kT / o.k : null;
+    const verdict = pb && pb <= T ? ['good', `Окупается на ${ord(pb)} месяце, ${mLabel(pb)} — в пределах ${T} месяцев.`, lim.kT != null && room > 0.0005 ? `Запас: цены на полке можно опустить ещё на ${sxP(room)} — до ${sxP(lim.kT)} от максимальных.` : 'Запаса нет: это и есть порог.']
+      : pb ? ['warn', `Окупается на ${ord(pb)} месяце, ${mLabel(pb)} — позже цели в ${T} ${plur(T, 'месяц', 'месяца', 'месяцев')}.`, lim.kT != null ? `Чтобы уложиться, нужны цены на полке не ниже ${sxP(lim.kT)} от максимальных.` : 'Уложиться в срок не получается ни при каких ценах.']
+      : ['bad', 'За 5 лет вложения не возвращаются.', lim.k0 != null ? `Проект выходит в ноль при ценах на полке от ${sxP(lim.k0)} от максимальных${lim.kT != null ? ', окупается за ' + T + ' ' + plur(T, 'месяц', 'месяца', 'месяцев') + ' — от ' + sxP(lim.kT) : ''}.` : 'Проект не выходит в ноль ни при каких ценах.'];
+    const was = t => `<small>в сценарии: ${t}</small>`, pbT = x => x.paybackM ? mLabel(x.paybackM) + ', ' + ord(x.paybackM).replace('-м', '-й') + ' месяц' : 'нет';
+    const tiles = `<div class="sxt"><div><span>Окупаемость</span><b class="${pb && pb <= T ? 'pos' : 'neg'}">${pb ? ord(pb).replace('-м', '-й') + ' месяц' : 'нет'}</b>${pb ? `<em>${mLabel(pb)}</em>` : ''}${was(pbT(bk))}</div>
+      <div><span>Вносит инвестор</span><b>${mln(k.invest)}</b>${was(mln(bk.invest))}</div>
+      <div><span>Прибыль за 5 лет</span><b class="${k.profitTotal < 0 ? 'neg' : ''}">${mln(k.profitTotal)}</b>${was(mln(bk.profitTotal))}</div>
+      <div><span>Деньги к концу 5 лет</span><b class="${k.cumEnd < 0 ? 'neg' : ''}">${mln(k.cumEnd)}</b>${was(mln(bk.cumEnd))}</div></div>`;
+    // по бутылкам: цена на полке на этом уровне → наша цена → себестоимость и прибыль (пятый год)
+    const rows = fm.map(f => { const mg = f.mat === 'g' ? o.mg : o.mp, shelf = f.rrp, exv = shelf / (1 + o.rvat), ch = exv * mg, own = exv - ch, cost = own - f.tax - f.profit; return { f, mg, shelf, rv: shelf - exv, ch, own, cost, tax: f.tax, profit: f.profit, name: f.name.replace(' ', ' ') + (mixed ? (f.pet ? ' ПЭТ' : ' стекло') : '') }; });
+    const scale = Math.max(1e-9, ...fm.map(f => (+o.rr[f.key] || 0) * u.ipR * SXK[1] / 100)), W = v => (Math.max(0, v) / scale * 100).toFixed(3);
+    const bar = r => { const loss = r.profit < 0, cost = loss ? Math.max(0, r.own - r.tax) : r.cost, seg = (cls, v, t, lab) => v > 0 ? `<i class="${cls}" style="width:${W(v)}%" title="${esc(t + ': ' + sx1(v) + ' ₽')}">${+W(v) >= 5.5 ? lab + nf0.format(Math.round(v)) : ''}</i>` : '';
+      return `<div class="pbrow"><b>${r.name}</b><div class="pbar" role="img" aria-label="${esc(r.name)}: от полки до нашей прибыли">${seg('ps-rent', cost, 'Полная себестоимость', '')}${seg('ps-tax', r.tax, 'Наш налог', '')}${seg('ps-profit', loss ? 0 : r.profit, 'Наша прибыль', +W(r.profit) >= 13 ? 'прибыль ' : '')}${seg('ps-net', r.ch, 'Маржа канала', +W(r.ch) >= 11 ? 'канал ' : '')}${seg('ps-dep', r.rv, 'НДС розницы', '')}</div>
+        <div class="pbend">на полке <b>${sx1(r.shelf)} ₽</b><br>${loss ? `<span class="neg">убыток <b>${sx1(-r.profit)} ₽</b></span>` : `нам <b>${sx1(r.profit)} ₽</b>`}</div></div>`; };
+    const tbl = `<div class="tbl"><table class="put sxtb"><thead><tr><th>Бутылка</th><th class="r">Цена на полке</th><th class="r">Наша цена без НДС</th><th class="r">Полная себестоимость</th><th class="r">Налог</th><th class="r">Чистая прибыль</th><th class="r">Доля нашей цены</th></tr></thead><tbody>` +
+      rows.map(r => `<tr><td><b>${r.name}</b></td><td class="r">${sx1(r.shelf)}</td><td class="r">${sx1(r.own)}</td><td class="r calc">${sx1(r.cost)}</td><td class="r calc">${sx1(r.tax)}</td><td class="r ${r.profit < 0 ? 'neg' : 'pos'}"><b>${sx1(r.profit)}</b></td><td class="r calc">${r.own > 0 ? sxP(r.profit / r.own) : '—'}</td></tr>`).join('') + `</tbody></table></div>`;
+    return `<div class="alert sxv ${verdict[0]}"><b>${verdict[1]}</b><span>${verdict[2]}</span></div>${tiles}
+      <h3>Что остаётся нам с каждой бутылки</h3><p>Рубли на бутылку за пятый год, ${mLabel(P[0])} — ${mLabel(P[1])}${Math.abs(u.ipR - 1) > 5e-4 ? ', с индексацией цен +' + trim((u.ipR - 1) * 100, 1) + ' %' : ''}. Длина полосы — цена на полке; шкала у полос общая и не меняется, поэтому видно, как они сжимаются.</p>
+      <div class="legend pleg"><span><i class="ps-rent"></i>Полная себестоимость</span><span><i class="ps-tax"></i>Наш налог</span><span><i class="ps-profit"></i>Наша прибыль</span><span><i class="ps-net"></i>Маржа канала</span><span><i class="ps-dep"></i>НДС розницы ${Math.round(o.rvat * 100)} %</span></div>
+      <div class="pbars wide">${rows.map(bar).join('')}</div>${tbl}`;
+  }
+  function stressPanel() {
+    const s = st.s, p = s.p, o = stx(), C = stxCalc(o), lim = C.lim, T = lim.T, SK = S.skus(p).filter(z => +p[z.sk] > 0), mixed = S.mixOn(p), hasG = SK.some(z => z.mat === 'g'), hasP = SK.some(z => z.mat === 'p');
+    const inp = (id, key, v, fmt, un) => `<span class="in"><input class="num" id="${id}" data-stx="${key}" data-fmt="${fmt}" inputmode="decimal" autocomplete="off" value="${esc(show(v, fmt))}">${un ? `<span class="u">${un}</span>` : ''}</span>`;
+    const rng = (id, key, v, lab) => `<div class="fr sxr"><label for="${id}">${lab}<small>Сеть, дистрибьютор и бонусы вместе — доля цены на полке без НДС розницы</small></label><div class="sxrg"><input type="range" id="${id}" data-stx="${key}" min="0" max="80" step="1" value="${Math.round(v * 100)}"><output id="${id}-lab" for="${id}">${Math.round(v * 100)} %</output></div></div>`;
+    const kPos = v => clamp((v * 100 - SXK[0]) / (SXK[1] - SXK[0]) * 100, 0, 100), kPct = Math.round(o.k * 1000) / 10;
+    const mark = (v, cls, t) => { if (v == null) return ''; const ps = kPos(v), out = v * 100 < SXK[0] ? ' — левее шкалы' : v * 100 > SXK[1] ? ' — правее шкалы' : ''; return `<span class="sxm ${cls} ${ps < 22 ? 'l' : ps > 78 ? 'r' : 'c'}" style="left:${ps.toFixed(2)}%"><i></i><em>${t}: ${sxP(v)}${out}</em></span>`; };
+    const head = `<h3>Стресс-тест: от цены на полке к окупаемости</h3>` + intro(`Задайте максимальную цену на полке, маржу канала и цену тары — и двигайте шкалу цен. Весь сценарий пересчитывается на каждом шаге.`,
+      `<p>Счёт идёт в обратную сторону: из цены на полке вычитается НДС розницы и маржа канала — остаётся наша цена без НДС. С этой ценой и с ценами тары из стресс-теста заново считается весь сценарий: объёмы, налоги, закупки, взносы инвестора.</p><p>Объём продаж от цены не зависит: план в литрах остаётся прежним. Сценарий стресс-тест не меняет — это отдельный расчёт поверх него.</p>`);
+    const bottles = `<div class="tbl"><table class="put sxin"><thead><tr><th>Бутылка</th><th class="r">Цена на полке, максимум</th><th class="r">Цена ${hasP && !hasG ? 'преформы' : 'бутылки'}</th><th class="r">На уровне «${T} мес.»</th><th class="r">Проект в ноль за 5 лет</th><th class="r">Бутылка в ноль</th></tr></thead><tbody>` +
+      SK.map(z => { const rr = o.rr[z.id], zr = C.zero[z.id]; return `<tr><td><b>${sxName(z, mixed)}</b></td><td class="n">${inp('sx-rr-' + z.id, 'rr:' + z.id, rr, 'int', '₽')}</td><td class="n">${z.mat === 'g' ? inp('sx-gb-' + z.f[0], 'gb:' + z.f[0], o.gb[z.f[0]], 'dec1', '₽') : `<span class="calc">${sx1((+p['w' + z.f[0]] || 0) / 1000 * o.pf_kg)} ₽</span>`}</td>
+        <td class="r">${lim.kT != null ? sxR(rr * lim.kT) : '—'}</td><td class="r calc">${lim.k0 != null ? sxR(rr * lim.k0) : '—'}</td><td class="r calc">${zr != null ? sxR(zr) : '—'}</td></tr>`; }).join('') + `</tbody></table></div>
+      <p class="tnote2">Три правых столбца — минимальные цены на полке. «На уровне ${T} мес.» и «Проект в ноль» — все цены снижены в одной пропорции, пока кейс окупается за ${T} ${plur(T, 'месяц', 'месяца', 'месяцев')} или хотя бы возвращает вложения за 5 лет. «Бутылка в ноль» — цена, при которой сама эта бутылка перестаёт приносить прибыль при полной себестоимости (пятый год, остальные цены на максимуме).</p>`;
+    const common = `<div class="grps"><section class="grp"><h4>Канал продаж</h4>${hasG ? rng('sx-mg', 'mg', o.mg, mixed ? 'Маржа канала, стекло' : 'Маржа канала') : ''}${hasP ? rng('sx-mp', 'mp', o.mp, mixed ? 'Маржа канала, ПЭТ' : 'Маржа канала') : ''}
+        <div class="fr"><label for="sx-T">Кейс должен окупиться за<small>Считается от старта проекта, как на табло</small></label><div class="in">${inp('sx-T', 'T', o.T, 'int', 'мес')}</div></div></section>
+      <section class="grp"><h4>Тара в стресс-тесте</h4>${hasG ? `<div class="fr"><label for="sx-gcap">Крышка для стекла<small>В сценарии сейчас ${sx1(+p.gcap || 0)} ₽</small></label><div class="in">${inp('sx-gcap', 'gcap', o.gcap, 'dec1', '₽')}</div></div>` : ''}
+        ${hasP ? `<div class="fr"><label for="sx-pf">ПЭТ-преформа<small>В сценарии сейчас ${nf0.format(p.pf_kg)} ₽ за кг</small></label><div class="in">${inp('sx-pf', 'pf_kg', o.pf_kg, 'int', '₽/кг')}</div></div><div class="fr"><label for="sx-pcap">Крышка ПЭТ</label><div class="in">${inp('sx-pcap', 'pcap', o.pcap, 'dec2', '₽')}</div></div>` : ''}
+        ${hasG ? `<p class="tnote2">Цены стеклянных бутылок — в таблице выше. В сценарии сейчас: ${SK.filter(z => z.mat === 'g').map(z => sxName(z, false) + ' — ' + sx1(+p['gb' + z.f[0]] || 0) + ' ₽').join(', ')}.</p>` : ''}</section></div>`;
+    const slider = `<section class="sxk"><div class="sxkh"><label for="stx-k">Цены на полке: <b id="stx-klab">${trim(kPct, 1)} %</b> от максимальных</label><span class="row"><button type="button" class="btn sm" id="sx-toT" data-act="sxk:T"${lim.kT == null ? ' disabled' : ''}>На порог ${T} мес.</button><button type="button" class="btn sm" id="sx-to100" data-act="sxk:1">100 %</button></span></div>
+      <div class="sxtrack"><input type="range" id="stx-k" data-stx="k" min="${SXK[0]}" max="${SXK[1]}" step="0.5" value="${kPct}" aria-describedby="stx-marks"><div class="sxmarks" id="stx-marks">${mark(lim.k0, 'zero', 'в ноль за 5 лет')}${mark(lim.kT, 'pay', 'окупаемость за ' + T + ' мес.')}</div></div>
+      <div class="sxscale"><span>${SXK[0]} %</span><span>цены ниже</span><span>100 % — максимум</span><span>${SXK[1]} %</span></div></section>`;
+    // таблица «уровень цен × маржа канала → месяц окупаемости»
+    let grid = '';
+    if (C.gridOn) { const LV = [50, 60, 70, 80, 90, 100, 110], MG = [25, 30, 35, 40, 45, 50, 55, 60], mk = hasG ? 'mg' : 'mp';
+      if (!C.grid) C.grid = MG.map(g => LV.map(l => { const o2 = Object.assign({}, o); o2[mk] = g / 100; return S.stress(s, o2, l / 100).k.paybackM; }));
+      grid = `<div class="tbl"><table class="put sxg"><thead><tr><th>Маржа канала${mixed ? ', стекло' : ''} ↓ · цены на полке →</th>${LV.map(l => `<th class="r">${l} %</th>`).join('')}</tr></thead><tbody>` +
+        MG.map((g, i) => `<tr><td>${g} %</td>${LV.map((l, j) => { const v = C.grid[i][j]; return `<td class="r ${v && v <= T ? 'g1' : v ? 'g2' : 'g3'}">${v ? v : 'нет'}</td>`; }).join('')}</tr>`).join('') + `</tbody></table></div>
+        <p class="tnote2">В ячейке — номер месяца окупаемости от старта проекта. Зелёное — не позже ${T}-го месяца, жёлтое — позже, красное — за 5 лет не окупается.${mixed ? ' Маржа канала ПЭТ остаётся ' + Math.round(o.mp * 100) + ' %.' : ''}</p>`; }
+    const lastRate = S.stress(s, o).res.m.vat_rate[N - 1];
+    const notes = `<div class="notes"><p><b class="lead">Обратный счёт.</b> Наша цена без НДС = цена на полке ÷ ${trim(1 + o.rvat, 2)} × (1 − маржа канала). НДС розницы ${Math.round(o.rvat * 100)} % платит магазин. Наш НДС ложится сверху нашей цены по ставке месяца — 0, 5, 7 или 22 % — и для канала это вычет, поэтому в цепочке его нет.</p>
+      <p><b class="lead">Что пересчитывается.</b> Весь сценарий: выручка, налоги и их пороги, закупки тары, взносы инвестора. Цены тары берутся из стресс-теста, всё остальное — из сценария. План продаж в литрах не меняется.</p>
+      <p><b class="lead">Откуда цены по умолчанию.</b> Цена на полке, пока вы её не вписали, взята такой, чтобы наша цена получилась как в сценарии. Стеклянные бутылки ${S.FMT.map(f => S.SGB[f[0]]).join(' / ')} ₽, крышка 7 ₽; маржа канала 45 % для стекла и 35 % для ПЭТ — предположение, впишите свои.</p></div>`;
+    return head + `<h3>Вводные</h3>` + bottles + common + slider + `<div id="stx-out">${stxOut(o)}</div>
+      <div class="row"><button type="button" class="btn sm" id="sx-grid" data-act="sxgrid" aria-expanded="${!!C.gridOn}">${C.gridOn ? 'Скрыть таблицу' : 'Таблица: цены × маржа канала'}</button><button type="button" class="btn sm" id="sx-apply" data-act="sxapply">Перенести в сценарий</button><button type="button" class="btn sm" id="sx-reset" data-act="sxreset"${s.stress ? '' : ' disabled'}>Сбросить вводные</button></div>
+      <p class="tnote2">«Перенести в сценарий» записывает в сценарий цены тары, цены на полке на выбранном уровне и отпускные цены с НДС ${sxP(lastRate)} — по ставке последнего месяца расчёта. Сценарий держит постоянной цену с НДС, а стресс-тест — цену без НДС, поэтому в месяцы, когда наш НДС ниже, сценарий получает с бутылки больше и окупится раньше, чем показано здесь. Ход можно отменить.</p>${grid}
+      <h3>Как посчитано</h3>${notes}`;
+  }
   function panel() {
     buildDiff();
     const s = st.s, p = s.p, m = res.m, k = res.k, t = st.tab, ic = i => S.idxC(p, i), c = k.cost, last = N - 1;
     if (t === 'summary') return summaryPanel();
     if (t === 'charts') return chartsPanel();
     if (t === 'price') return pricePanel();
+    if (t === 'stress') return stressPanel();
     if (t === 'people') {
       const cost = e => { let x = 0; for (let i = e.from; i <= e.to; i++) x += e.salary * p.tax_k * ic(i); return x; };
       const fot = g => s.staff.filter(e => e.group === g).reduce((a, e) => a + e.salary, 0);
@@ -2842,7 +2944,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   const RULES = `<div class="rules">
     <div><h3>Цель</h3><p>Вы строите завод АРКТИКА и ведёте его 5 лет — 60 месяцев, с ноября 2026 по октябрь 2031. Задача — чтобы проект вернул вложенное, а инвестор внёс как можно меньше. Табло наверху показывает оба числа и на каком месяце проект окупается.</p></div>
     <div><h3>Как играть</h3><ol><li>Посмотрите на ленту: когда уходят деньги, когда кончается запас, когда начинаются продажи.</li><li>Сделайте ход: поменяйте цифру во вкладке или перетащите элемент на ленте.</li><li>Табло покажет, что стало с бюджетом и окупаемостью. Ход записан в журнал.</li><li>Не понравилось — «Отменить ход». Понравилось — «Сохранить сценарий» под именем.</li><li>Вкладка «Рычаги» подсказывает, какой ход сейчас даёт больше всего; значение рычага можно вписать своё.</li></ol></div>
-    <div><h3>Что можно менять</h3><ul><li><b>Резюме</b> — на что идут деньги инвестора (вложения и расходы до самоокупаемости), итоги по годам и главные показатели сценария.</li><li><b>Структура цены</b> — из чего складывается цена каждой бутылки: тара по строкам, расходы завода, налоги, прибыль и наценка сети. Здесь же вписываются отпускная цена и цена на полке.</li><li><b>Люди</b> — добавить, убрать, сдвинуть выход, изменить оклад.</li><li><b>Вложения</b> — добавить или убрать строку, поменять сумму, дату и резерв.</li><li><b>Установки</b> — типы ТИП-А30 и ТИП-Б130: сколько на старте и партии докупки. Пилотные, которые собираете сами: штуки и литры здесь, стоимость — детальными строками во «Вложениях».</li><li><b>Продажи</b> — план в литрах, доли и цены трёх бутылок, разгон.</li><li><b>Тара</b> — ПЭТ или стекло; цена бутылки или преформы, крышки, этикетки, плёнки и лотка; вес, размеры и упаковка.</li><li><b>Склад и паллеты</b> — партии и сроки заказа материалов, тип паллеты.</li><li><b>Расходы и налоги</b> — аренда, маркетинг, подушка, возврат инвестору.</li></ul></div>
+    <div><h3>Что можно менять</h3><ul><li><b>Резюме</b> — на что идут деньги инвестора (вложения и расходы до самоокупаемости), итоги по годам и главные показатели сценария.</li><li><b>Структура цены</b> — из чего складывается цена каждой бутылки: тара по строкам, расходы завода, налоги, прибыль и наценка сети. Здесь же вписываются отпускная цена и цена на полке.</li><li><b>Стресс-тест</b> — обратный счёт от цены на полке: маржа канала, цена тары и шкала цен. Показывает, при какой цене на полке кейс ещё окупается за 3 года.</li><li><b>Люди</b> — добавить, убрать, сдвинуть выход, изменить оклад.</li><li><b>Вложения</b> — добавить или убрать строку, поменять сумму, дату и резерв.</li><li><b>Установки</b> — типы ТИП-А30 и ТИП-Б130: сколько на старте и партии докупки. Пилотные, которые собираете сами: штуки и литры здесь, стоимость — детальными строками во «Вложениях».</li><li><b>Продажи</b> — план в литрах, доли и цены трёх бутылок, разгон.</li><li><b>Тара</b> — ПЭТ или стекло; цена бутылки или преформы, крышки, этикетки, плёнки и лотка; вес, размеры и упаковка.</li><li><b>Склад и паллеты</b> — партии и сроки заказа материалов, тип паллеты.</li><li><b>Расходы и налоги</b> — аренда, маркетинг, подушка, возврат инвестору.</li></ul></div>
     <div><h3>Дорожки ленты</h3><ul><li><b>Деньги на счёте</b> — остаток по дням. Треугольник сверху — взнос инвестора, число рядом — млн ₽.</li><li><b>Крупные платежи</b> — оранжевые столбики с кружком: оборудование; бирюзовые: партии материалов. Высота — размер платежа.</li><li><b>Готовая вода</b> — бутылок на складе: разлито минус продано.</li><li><b>Крышки, преформы или стеклянные бутылки, этикетки, паллеты, стрейч-плёнка</b> — «пила»: партия пришла — вверх, розлив — вниз. Пунктир — оплачено, но ещё в пути.</li><li><b>Очистка воды</b> — литров в сутки со всех установок обоих типов.</li><li><b>Люди</b> — кто и с какого по какой месяц работает.</li></ul></div>
     <div><h3>Как считаются деньги</h3><ul><li>Инвестор вносит 1-го числа ровно столько, чтобы в конце месяца на счёте остался неснижаемый остаток.</li><li>Зарплата и взносы — 10-го и 25-го. Аренда — 1-го. Партии материалов — 15-го. Налоги — 28-го.</li><li>Выручка приходит равномерно по дням; часть — в следующем месяце (отсрочка покупателям).</li><li>Материалы попадают в расходы, когда воду разлили, а деньги уходят, когда оплатили партию.</li><li>«Резерв» у строки вложений добавляет к ней процент на непредвиденное; платится в том же месяце.</li><li>Окупаемость — месяц, когда накопленный денежный поток без денег инвестора стал неотрицательным.</li></ul></div>
     <div><h3>Производство и продажи</h3><ul><li>Мощность = сумма по типам (штук × литров в сутки) × коэффициент использования × дни.</li><li>Завод разливает столько, сколько нужно по плану продаж плюс целевой запас, но не больше мощности воды и линии.</li><li>Продано = меньшее из плана и того, что есть на складе с учётом розлива.</li><li>Докупили установки, но не подняли план продаж — мощность простаивает, деньги потрачены зря.</li></ul></div>
@@ -2850,7 +2952,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <div><h3>Тревоги</h3><ul><li><b>Материал закончился</b> — заказ сделан поздно или партия мала.</li><li><b>Кассовый разрыв</b> — в середине месяца на счёте минус, хотя в конце плюс. Увеличьте неснижаемый остаток.</li><li><b>Линия не успевает</b> — нужна вторая смена.</li><li><b>План выше производства</b> — не хватает воды или линии.</li><li><b>Лимиты УСН</b> — доход за год вышел за порог. Расчёт сам переходит на повышенную ставку НДС, а выше лимита УСН — на общий режим: НДС с вычетом входящего и налог на прибыль. Ставки и пороги — в «Ежем. расходы и др.».</li></ul></div>
     <div><h3>Excel, презентация и допущения</h3><ul><li>«Скачать презентацию» собирает PDF на 8 слайдов по текущему сценарию: итог в цифрах, на что идут деньги инвестора, графики окупаемости, итоги по годам и главные допущения.</li><li>«Скачать Excel» выгружает текущий сценарий: «Кейс» с формулами, «Персонал», «Вложения», «Установки» (типы и партии), «Продажи», «Графики» с диаграммами окупаемости, подневные остатки, журнал и справку. Итоги в файле и на экране совпадают.</li><li>Обратно из Excel сценарий не загружается — правьте здесь, выгружайте заново.</li><li>Оклады по ролям, размеры бутылок, цены паллет и стрейч-плёнки — оценки; пресс-формы бутылок и транспорт крышек стоят нулями.</li><li>В деньгах сценария амортизации нет: игра считает деньги, а не бухгалтерскую прибыль. Амортизация есть только во вкладке «Структура цены» — там она нужна для себестоимости бутылки.</li></ul></div></div>`;
 
-  const GROUPS = [['prod', 'Производство', ['capex', 'units', 'people']], ['tara', 'Тара', ['bottle', 'stock']], ['sales', 'Продажи', ['sales']], ['fin', 'Ежем. расходы и др.', ['costs', 'money']], ['total', 'Итог', ['summary', 'charts', 'price', 'levers']], ['model', 'Моделирование', ['scn', 'journal', 'rules']]];
+  const GROUPS = [['prod', 'Производство', ['capex', 'units', 'people']], ['tara', 'Тара', ['bottle', 'stock']], ['sales', 'Продажи', ['sales']], ['fin', 'Ежем. расходы и др.', ['costs', 'money']], ['total', 'Итог', ['summary', 'charts', 'price', 'stress', 'levers']], ['model', 'Моделирование', ['scn', 'journal', 'rules']]];
   const TABN = {}; TABS.forEach(a => { TABN[a[0]] = a[1]; }); const grpOf = t => GROUPS.find(g => g[2].includes(t)) || GROUPS[0];
   function renderTabs() {
     if (!TABN[st.tab]) st.tab = 'charts'; const g = grpOf(st.tab);
@@ -2903,6 +3005,13 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   let levT = 0;
   document.addEventListener('input', e => { const t = e.target, bd = t.dataset && t.dataset.bind; if (!bd || bd.indexOf('lev:') !== 0) return; const row = t.closest('.lever'), v = parse(t.value, 'dec1'); if (!row || v === null) return;
     const cl = levCells(levCalc(+bd.split(':')[1], v, st.s, res.k)); row.querySelector('.lb').innerHTML = cl.bar; row.querySelector('.li').innerHTML = cl.inv; row.querySelector('.lp').innerHTML = cl.pb; });
+  /* стресс-тест: шкала уровня цен пересчитывает вывод на каждом шаге; поля и шкалы маржи — по окончании ввода */
+  document.addEventListener('input', e => { const t = e.target, key = t.dataset && t.dataset.stx; if (!key || t.type !== 'range') return; const v = +t.value / 100;
+    if (key === 'k') { (st.s.stress = st.s.stress || {}).k = v; const o = stx(), lab = $('stx-klab'), out = $('stx-out'); if (lab) lab.textContent = trim(v * 100, 1) + ' %'; if (out) out.innerHTML = stxOut(o); }
+    else { const lab = $(t.id + '-lab'); if (lab) lab.textContent = Math.round(v * 100) + ' %'; } });
+  document.addEventListener('change', e => { const t = e.target, key = t.dataset && t.dataset.stx; if (!key) return; let v;
+    if (t.type === 'range') v = +t.value / 100; else { v = parse(t.value, t.dataset.fmt || 'dec1'); if (v === null || !(v >= 0) || (key.indexOf('rr:') === 0 && !(v > 0))) { toast('Впишите число больше нуля'); focusId = t.id; rerenderTab(); return; } }
+    stxSet(key, v); focusId = t.id; rerenderTab(); });
   document.addEventListener('change', e => {
     const t = e.target, b = t.dataset && t.dataset.bind; if (t.id === 'scn') { if (t.value !== 'cur') loadScn(t.value); return; } if (t.id === 'imp') { importFile(t); return; } if (!b) return;
     const a = b.split(':'), kind = a[0], id = a[1], field = a[2], f = t.dataset.fmt || 'txt', s = st.s;
@@ -3008,6 +3117,13 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       case 'pu': if (a[1] === 'per' || a[1] === 'view') { PU[a[1]] = a[2]; focusId = 'pu-' + a[1] + '-' + a[2]; rerenderTab(); } break;
       case 'pusel': PU.sel = a[1]; focusId = 'pu-sel-' + a[1]; rerenderTab(); break;
       case 'putbl': PU.tbl = !PU.tbl; focusId = 'pu-tbl'; rerenderTab(); break;
+      case 'sxk': { const o = stx(), lim = stxCalc(o).lim, v = a[1] === 'T' ? (lim.kT == null ? null : Math.ceil(lim.kT * 1000 - 1e-9) / 1000) : 1; if (v == null) break; stxSet('k', v); focusId = a[1] === 'T' ? 'sx-toT' : 'sx-to100'; rerenderTab(); break; }
+      case 'sxgrid': stxCalc(stx()).gridOn = !STC.gridOn; focusId = 'sx-grid'; rerenderTab(); break;
+      case 'sxreset': if (s.stress) { delete s.stress; persist(); } focusId = 'sx-reset'; rerenderTab(); toast('Вводные стресс-теста сброшены'); break;
+      case 'sxapply': { const o = stx(), cur = S.stress(s, o), rate = cur.res.m.vat_rate[N - 1], SK = S.skus(s.p).filter(z => +s.p[z.sk] > 0), glassOn = !!s.p.glass, petOn = !s.p.glass || S.mixOn(s.p);
+        act('Стресс-тест перенесён в сценарий: цены на полке ' + trim(o.k * 100, 1) + ' % от максимальных, маржа канала ' + [glassOn ? Math.round(o.mg * 100) + ' %' : '', petOn ? Math.round(o.mp * 100) + ' %' : ''].filter(Boolean).join(' и '), z => {
+          SK.forEach(x => { z.p[x.rk] = Math.round(o.rr[x.id] * o.k); z.p[x.pk] = Math.round(S.stressNet(o, x) * (1 + rate)); if (x.mat === 'g') z.p['gb' + x.f[0]] = o.gb[x.f[0]]; });
+          if (glassOn) z.p.gcap = o.gcap; if (petOn) { z.p.pf_kg = o.pf_kg; if (z.p.usd > 0) z.p.cap_usd = +(o.pcap / (z.p.usd * (1 + z.p.cap_vat))).toFixed(4); } }); break; }
       case 'gocx': st.tab = 'capex'; ui.last.prod = 'capex'; saveUi(); cxOpen.add('Установки очистки'); persist(); reveal = 'cx:Установки очистки'; renderTabs(); reveal = null; tabTop(); break;
       case 'tara': { const v = +a[1] === 2 ? 2 : +a[1] ? 1 : 0, cur = s.p.glass ? (S.mixOn(s.p) ? 2 : 1) : 0, NM = ['ПЭТ-бутылка', 'Стеклянная бутылка', 'Стекло + ПЭТ']; if (cur === v) break; TV = 'g'; focusId = 'tara-' + v;
         act('Тара: ' + NM[cur] + ' → ' + NM[v], z => { z.p.glass = v ? 1 : 0; z.p.mix = v === 2 ? 1 : 0; if (v === 2 && !(z.plan2 && z.plan2.length)) z.plan2 = [{ id: newId(), month: Math.max(z.p.pet_m, z.p.start_m), liters: 0 }]; }); break; }

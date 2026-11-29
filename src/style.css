@@ -341,3 +341,20 @@ table.put{max-width:920px} table.put td.r{white-space:nowrap} table.put tr.sum t
 .alert span{min-width:0} .alert .lnk{white-space:normal;text-align:left;margin-left:0} @media (max-width:640px){ #panel .alert{flex-wrap:wrap;gap:2px 10px} }
 .tvsw .tnote{flex:0 1 auto}
 .pbars.wide .pbrow{grid-template-columns:116px minmax(0,1fr) 168px} .pbars.wide .pbrow>b{font-size:14.5px} @container (max-width:640px){ .pbars.wide .pbrow{grid-template-columns:96px minmax(0,1fr)} .pbars.wide .pbrow>b{font-size:13px} }
+/* ===== Стресс-тест ===== */
+table.sxin td.n .in input.num{width:96px} table.sxin td,table.sxtb td{white-space:nowrap} table.sxin td:first-child,table.sxtb td:first-child{white-space:normal}
+.sxr .sxrg{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 220px} .sxrg input[type=range]{flex:1 1 140px;min-width:0} .sxrg output{font:600 15px var(--mono);min-width:54px;text-align:right}
+input[type=range]{accent-color:var(--brand);height:28px;margin:0;cursor:pointer}
+.sxk{border:1px solid var(--line);border-radius:10px;padding:16px 18px 12px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.sxkh{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between} .sxkh label{font-size:17px;font-weight:600} .sxkh label b{font-family:var(--mono);font-size:22px;color:var(--brand);margin:0 2px}
+.sxtrack{position:relative;padding-bottom:46px} .sxtrack input[type=range]{width:100%;display:block}
+.sxmarks{position:absolute;left:8px;right:8px;top:27px;height:44px;pointer-events:none} .sxm{position:absolute;top:0;width:0}
+.sxm i{position:absolute;left:-1px;top:0;width:2px;height:8px;background:var(--amber)} .sxm em{position:absolute;top:10px;font-style:normal;font-size:12.5px;font-weight:600;color:var(--amber);white-space:nowrap}
+.sxm.c em{left:0;transform:translateX(-50%)} .sxm.l em{left:-6px} .sxm.r em{right:-6px} .sxm.zero i{background:var(--red)} .sxm.zero em{color:var(--red)} .sxm.pay em{top:27px}
+.sxscale{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+.alert.sxv{flex-wrap:wrap;gap:2px 12px;font-size:15px;padding:12px 14px} .alert.sxv b{font-size:15px;white-space:normal} .alert.sxv.good{background:var(--brand-soft);border-color:color-mix(in srgb,var(--brand) 35%,transparent)} .alert.sxv.good b{color:var(--brand)} .alert.sxv.bad{background:var(--red-soft);border-color:color-mix(in srgb,var(--red) 40%,transparent)} .alert.sxv.bad b{color:var(--red)}
+#stx-out{display:flex;flex-direction:column;gap:14px}
+.sxt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px} @media (max-width:900px){ .sxt{grid-template-columns:repeat(2,minmax(0,1fr))} }
+.sxt>div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0} .sxt span{font-size:12.5px;color:var(--muted)} .sxt b{font:700 22px var(--mono);white-space:nowrap} .sxt em{font-style:normal;font-size:13px;color:var(--ink)} .sxt small{font-size:12.5px;color:var(--muted);margin-top:auto}
+@media (max-width:640px){ .sxt b{font-size:17px} .sxkh label{font-size:15px} .sxkh label b{font-size:18px} .sxm em{font-size:11.5px} .sxk{padding:14px 12px 10px} }
+table.sxg td.g1{background:var(--brand-soft);color:var(--brand);font-weight:600} table.sxg td.g2{background:var(--amber-soft)} table.sxg td.g3{background:var(--red-soft);color:var(--red)} table.sxg{max-width:760px}

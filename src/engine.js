@@ -475,5 +475,16 @@
       const v = f.logist + f.returns + f.mktVar, fix = f.cost - f.dep - v, tau = f.ebitda > 0 ? f.tax / f.ebitda : u.tau;
       const n0 = (f.dep / Math.max(0.05, 1 - tau) + fix) / Math.max(1e-9, 1 - v / f.net); out[f.key] = f.rrp > 0 ? f.rrp * n0 / f.net / u.ipR : null; });
     return out; }
-  g.Sim = { stress, stressDefaults, stressScn, stressNet, stressLimits, stressLevel, stressZero, SGB, unit, unitPeriods, depr, skus, mixOn, investSplit, CAP_MAIN, N, MONTHS, DAYS, MON, dayOf, dateOf, defaults, sim, prices, pallet, PACK, id, matOn, tara, irrOf, idxC, idxP, FMT, shOf };
+  /* тот же порог «бутылка в ноль», но доведённый до точности двумя шагами пересчёта всего сценария: цена на полке в уровне цен старта,
+     остальные бутылки — на максимуме, период — пятый год. null — бутылка в пятом году не продаётся */
+  function stressZeroRR(s, o) {
+    const b = stress(s, o, 1), P = unitPeriods(b.res).y5, u = unit(b.z, b.res, P[0], P[1]), lin = stressZero(u, o), out = {};
+    u.fm.forEach(f => { if (!(f.share > 0) || !(f.sold > 0) || lin[f.key] == null) { out[f.key] = null; return; }
+      let x0 = +o.rr[f.key], y0 = f.profit, x1 = lin[f.key];
+      for (let it = 0; it < 3 && x1 > 0; it++) { const o2 = JSON.parse(JSON.stringify(o)); o2.rr[f.key] = x1; const r2 = stress(s, o2, 1), y1 = unit(r2.z, r2.res, P[0], P[1]).fm.find(x => x.key === f.key).profit;
+        if (Math.abs(y1) < 0.005 || y1 === y0) break; const x2 = x1 - y1 * (x1 - x0) / (y1 - y0); x0 = x1; y0 = y1; x1 = x2; }
+      out[f.key] = x1 > 0 ? x1 : null; });
+    return out;
+  }
+  g.Sim = { stressZeroRR, stress, stressDefaults, stressScn, stressNet, stressLimits, stressLevel, stressZero, SGB, unit, unitPeriods, depr, skus, mixOn, investSplit, CAP_MAIN, N, MONTHS, DAYS, MON, dayOf, dateOf, defaults, sim, prices, pallet, PACK, id, matOn, tara, irrOf, idxC, idxP, FMT, shOf };
 })(typeof window !== 'undefined' ? window : globalThis);
