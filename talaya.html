@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Разбор истории с талой водой: патент EA023930B1</title>
+<script>document.documentElement.className+=" js";</script>
+<style>
+/* Стиль «фарфор и экраны»: светлая матовая основа, анимации в тёмных утопленных экранах.
+   Выпуклое нажимается, вдавленное только показывает. */
+:root{
+  --b:#E4E9F0;--sh:#C3CAD3;--hl:#FFFFFF;
+  --ink:#263040;--mu:#5D6878;--ac:#3D6BE0;
+  --cold:#1C8DB3;--heat:#D9502F;--amber:#B87A12;
+  --scr:#0B1622;
+  --up:6px 6px 14px var(--sh),-6px -6px 14px var(--hl);
+  --up-s:4px 4px 9px var(--sh),-4px -4px 9px var(--hl);
+  --dn:inset 4px 4px 9px var(--sh),inset -4px -4px 9px var(--hl);
+  --ease:cubic-bezier(.22,1,.36,1);--dur:.7s;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--b);color:var(--ink);font-family:var(--font);font-size:18px;line-height:1.65;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1{font-size:clamp(40px,7vw,80px);font-weight:700;letter-spacing:-.02em;line-height:1.05;margin:0 0 .35em;text-wrap:balance}
+h2{font-size:clamp(30px,4.6vw,52px);font-weight:700;letter-spacing:-.015em;line-height:1.12;margin:0 0 .6em;text-wrap:balance}
+.lead{font-size:clamp(20px,2.4vw,24px);color:var(--mu);line-height:1.5}
+.caption{font-size:15px;color:var(--mu);line-height:1.5}
+p{margin:0 0 1.1em}
+section{padding:clamp(72px,12vh,140px) 24px;position:relative}
+.wrap{max-width:68ch;margin:0 auto}
+.wide{max-width:1180px;margin:0 auto}
+@media (max-width:600px){body{font-size:17px} section{padding-left:18px;padding-right:18px}}
+
+/* поверхности */
+.raised{background:var(--b);box-shadow:var(--up)}
+.recess{background:var(--b);box-shadow:var(--dn);border-radius:18px}
+.screen{border-radius:28px;padding:10px;background:var(--b);box-shadow:inset 6px 6px 14px var(--sh),inset -6px -6px 14px var(--hl)}
+.scr{background:var(--scr);border-radius:20px;position:relative;overflow:hidden;color:#E6F1F6}
+.scr canvas{width:100%}
+.tag{position:absolute;top:12px;right:14px;z-index:2;display:flex;align-items:center;gap:6px;font-size:15px;color:#BFD3E0;
+  background:rgba(11,22,34,.7);padding:6px 12px;border-radius:999px;pointer-events:none}
+.tag svg{width:18px;height:18px}
+@media (max-width:600px){
+  .screen{padding:6px;border-radius:22px;margin-left:-10px;margin-right:-10px}
+  .scr{border-radius:17px}
+}
+
+/* табло: вдавленное, только показывает */
+.disp{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));padding:14px 16px}
+.disp .k{font-size:15px;color:var(--mu);line-height:1.3;hyphens:auto;overflow-wrap:break-word}
+.disp .v{font-weight:700;line-height:1.35;margin-top:2px}
+.v.cold{color:var(--cold)} .v.hot{color:var(--heat)}
+
+/* кнопки: выпуклые, с иконкой */
+.btn{font:inherit;font-size:17px;font-weight:600;color:var(--ink);background:var(--b);border:0;border-radius:16px;
+  min-height:48px;padding:0 20px;display:inline-flex;align-items:center;gap:10px;cursor:pointer;
+  box-shadow:var(--up);transition:box-shadow .2s var(--ease),transform .15s var(--ease)}
+.btn svg{width:20px;height:20px;flex:none;color:var(--ac)}
+.btn:hover{transform:translateY(-1px);box-shadow:var(--up-s)}
+.btn:active,.btn.on{transform:none;box-shadow:var(--dn)}
+.btn.on{color:var(--ac)}
+.btn:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+.btn.pri{background:var(--ac);color:#fff}
+.btn.pri svg{color:#fff}
+.btn.pri:active{box-shadow:inset 3px 3px 7px #2a4fb0,inset -3px -3px 7px #5a85f0}
+
+/* слайдер: дорожка вдавлена, ручка выпуклая */
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:180px;height:14px;border-radius:999px;background:var(--b);
+  box-shadow:inset 3px 3px 6px var(--sh),inset -3px -3px 6px var(--hl);margin:16px 0;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:var(--b);
+  box-shadow:4px 4px 9px var(--sh),-4px -4px 9px var(--hl),inset 0 0 0 9px var(--b),inset 0 0 0 17px var(--ac);cursor:grab}
+input[type=range]::-moz-range-thumb{width:34px;height:34px;border:0;border-radius:50%;background:var(--ac);box-shadow:4px 4px 9px var(--sh),-4px -4px 9px var(--hl);cursor:grab}
+input[type=range]:focus-visible{outline:3px solid var(--ac);outline-offset:6px}
+
+/* появление и запасной режим без скриптов */
+.js .reveal{opacity:0;transform:translateY(28px);transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease)}
+.js .reveal.on{opacity:1;transform:none}
+canvas{display:none}
+.js canvas{display:block}
+.fallback{display:block;width:100%;height:auto}
+.js .fallback{display:none}
+.nojs-note{background:#D7DEE7;padding:14px 20px;font-size:15px;text-align:center}
+.js .nojs-note{display:none}
+.js-only{display:none}
+.js .js-only{display:block}
+.js .js-flex{display:flex}
+.js-flex{display:none}
+
+#progress{position:fixed;top:0;left:0;height:4px;width:0;background:var(--ac);z-index:99;border-radius:0 4px 4px 0}
+
+/* hero */
+.hero{padding-top:clamp(56px,9vh,110px)}
+.hero .head{max-width:900px;margin:0 auto 34px;text-align:center}
+.hero .lead{max-width:46ch;margin:0 auto 1em}
+#heroCv{height:clamp(380px,62vh,660px)}
+
+/* раскладки */
+.split{display:grid;grid-template-columns:1fr 1.1fr;gap:56px;align-items:center;max-width:1180px;margin:0 auto}
+.split.rev>.stage{order:-1}
+@media (max-width:860px){.split{grid-template-columns:1fr;gap:30px}.split.rev>.stage{order:0}}
+.stage{width:100%}
+.stage canvas{aspect-ratio:1/1;touch-action:pan-y;cursor:grab}
+.stage canvas:active{cursor:grabbing}
+
+/* цифры */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px;margin:36px 0 32px}
+.stat{padding:22px 24px}
+.num{font-size:clamp(40px,7vw,80px);font-weight:700;letter-spacing:-.02em;line-height:1.05;color:var(--ink);white-space:nowrap}
+
+/* термины */
+.term{border-bottom:2px dashed var(--ac);cursor:help;position:relative;outline:none}
+.term::before{content:"?";display:inline-grid;place-items:center;width:18px;height:18px;margin-right:4px;border-radius:50%;
+  font-size:13px;font-weight:700;color:#fff;background:var(--ac);vertical-align:2px}
+.term::after{content:attr(data-def);position:absolute;left:50%;top:1.9em;z-index:20;
+  transform:translate(var(--tx,-50%),0);width:min(320px,80vw);background:#fff;color:var(--ink);
+  padding:14px 16px;border-radius:16px;font-size:15px;line-height:1.5;font-weight:400;box-shadow:0 14px 40px rgba(38,48,64,.22)}
+.term:not(.open)::after{display:none}
+.term.open::after{animation:tip .25s var(--ease)}
+.term:focus-visible{outline:3px solid var(--ac);outline-offset:3px;border-radius:4px}
+@keyframes tip{from{opacity:0}to{opacity:1}}
+
+/* виджет */
+.widget{max-width:1000px;margin:40px auto 0}
+.widget label{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-weight:600}
+.out{font-weight:700;color:var(--ac);min-width:4.5em}
+#slabCv{height:360px}
+
+/* кульминация */
+.js .pin{height:780vh;position:relative}
+.pin .sticky{display:none}
+.js .pin .sticky{position:sticky;top:0;height:100vh;display:grid;grid-template-columns:minmax(320px,.85fr) 1.6fr;gap:32px;align-items:center;max-width:1280px;margin:0 auto;padding:0 24px}
+#tankCv{height:min(80vh,680px)}
+.phase .caption{font-weight:600}
+.phase .title{font-size:clamp(20px,2.4vw,24px);font-weight:700;line-height:1.3;margin:.2em 0 .45em}
+.phase .disp{margin-top:14px}
+.phbtns{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+.phbtns .btn{min-height:44px;width:44px;padding:0;justify-content:center;border-radius:14px}
+.fallback-phases{max-width:68ch;margin:0 auto;padding:0 24px 80px}
+.js .fallback-phases{display:none}
+@media (max-width:860px){
+  .js .pin .sticky{grid-template-columns:1fr;align-content:start;align-items:start;padding:10px 12px 0;gap:10px}
+  .pin .screen{order:-1;margin:0}
+  #tankCv{height:52vh}
+  .phase .title{margin:0 0 .25em}
+  .phase .body{font-size:16px;line-height:1.55}
+  .phase .disp{padding:10px 12px;margin-top:10px;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .phase .disp .k,.phase .disp .v{font-size:15px}
+  .phbtns{margin-top:10px;gap:6px;flex-wrap:nowrap}
+  .phbtns .btn{width:auto;flex:1;min-width:0}
+}
+
+/* схема системы */
+.scrolly{display:grid;grid-template-columns:1.3fr 1fr;gap:48px;max-width:1240px;margin:0 auto}
+.scrolly .sticky{position:sticky;top:6vh;height:88vh;display:flex;align-items:center}
+.scrolly .recess{padding:14px;width:100%}
+.scrolly svg{width:100%;height:auto;max-height:82vh;display:block}
+.step{min-height:78vh;display:flex;align-items:center}
+.js .step{opacity:.3;transition:opacity .5s var(--ease)}
+.js .step.active{opacity:1}
+.step .lead{color:inherit;font-weight:700;margin:0 0 .4em}
+@media (max-width:860px){
+  .scrolly{grid-template-columns:1fr;gap:0}
+  .scrolly .sticky{top:0;height:auto;padding:10px 0 12px;z-index:2;background:var(--b)}
+  .scrolly .recess{padding:6px;margin:0 -10px}
+  .step{min-height:64vh}
+}
+.sys .pipe{fill:none;stroke:#A9B6C2;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;transition:stroke .4s}
+.sys .pipe.on{stroke:#2F8FD0;stroke-dasharray:14 10;animation:flow .8s linear infinite}
+.sys .pipe.amberp.on{stroke:#D08A1E}
+.sys .ctrl{fill:none;stroke:#7B8E9C;stroke-width:3;stroke-dasharray:3 7;opacity:0;transition:opacity .4s}
+.sys .ctrl.on{opacity:1;stroke:var(--ac);animation:flow 1.2s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-24}}
+.sys .valve{fill:#C4CED8;stroke:#5B7080;stroke-width:2;transition:fill .4s}
+.sys .valve.on{fill:#2F8FD0}
+.sys .valve.amberp.on{fill:#E0A040}
+.sys .tank-f{fill:#EEF2F6;stroke:#5B7080;stroke-width:2.5}
+.sys .tank-t{fill:#F8FAFC;stroke:#5B7080;stroke-width:2.5}
+.sys .tank-s{fill:#CED8E1;stroke:#5B7080;stroke-width:2.5}
+.sys .lvl{fill:#56BFE0;opacity:.85;transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(.04);transition:transform 1.2s var(--ease)}
+.sys .lvl.on{transform:scaleY(1)}
+.sys .lvl.amberp{fill:#E0A040}
+.sys .icel{fill:#F2FBFF;stroke:#7FCDE6;stroke-width:2;opacity:0;transition:opacity .6s}
+.sys .icel.on{opacity:1}
+.sys .tile{fill:#8D9DA8;transition:fill .4s}
+.sys .tile.cold{fill:#2FB0D6}
+.sys .tile.hot{fill:#F06A4A}
+.sys .dev{fill:#F8FAFC;stroke:#5B7080;stroke-width:2.5;transition:fill .4s,stroke .4s}
+.sys .dev.on{fill:#DCE8FB;stroke:var(--ac)}
+.sys .sensor{fill:#5B7080;transition:fill .4s}
+.sys .sensor.on{fill:#F06A4A}
+.sys text{font-family:var(--font);fill:#20323F;font-size:22px;font-weight:700}
+.sys text.sm{font-size:19px;font-weight:400;fill:#4A6272}
+@media (max-width:860px){.sys text{font-size:34px}.sys text.sm{display:none}}
+
+
+/* навигация по частям: выпуклые = нажимаются */
+.nav{position:relative;background:var(--b);padding:10px 18px;display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;justify-content:center}
+.nav::-webkit-scrollbar{display:none}
+.nav a{flex:none;text-decoration:none;color:var(--ink);font-size:15px;font-weight:600;padding:10px 16px;border-radius:999px;box-shadow:var(--up-s);background:var(--b);transition:box-shadow .2s}
+.nav a:hover{box-shadow:2px 2px 5px var(--sh),-2px -2px 5px var(--hl)}
+.nav a.on{box-shadow:var(--dn);color:var(--ac)}
+.nav a:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+@media (max-width:860px){.nav{justify-content:flex-start;padding:8px 12px}}
+.part{padding-top:clamp(80px,14vh,150px);padding-bottom:20px;text-align:center}
+.part .caption{font-weight:600;letter-spacing:.04em}
+.part h2{font-size:clamp(36px,6vw,68px);margin-bottom:.35em}
+.part .lead{max-width:48ch;margin:0 auto}
+/* карточки фактов */
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;padding:18px;margin:26px 0}
+.facts .k{font-size:15px;color:var(--mu);line-height:1.35}
+.facts .v{font-weight:700;line-height:1.4;margin-top:2px}
+.badge{display:inline-block;font-size:15px;font-weight:600;padding:3px 12px;border-radius:999px;white-space:nowrap}
+.b-no{background:#F3E3C4;color:#7A4E07} .b-unk{background:#D7DEE6;color:#3F4B5B} .b-yes{background:#CDEBDD;color:#185C40} .b-plan{background:#DCE3F7;color:#28418F}
+/* полосы долей */
+.shares{display:flex;height:46px;border-radius:14px;overflow:hidden;box-shadow:var(--dn);margin:20px 0 14px}
+.shares div{display:flex;align-items:center;padding-left:12px;color:#fff;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden}
+.legend{list-style:none;padding:0;margin:0}
+.legend li{display:grid;grid-template-columns:18px 1fr auto;gap:12px;align-items:start;padding:8px 0}
+.legend i{width:16px;height:16px;border-radius:5px;margin-top:6px}
+/* хронология */
+.tl{list-style:none;margin:30px 0 0;padding:0 0 0 30px;position:relative}
+.tl::before{content:"";position:absolute;left:9px;top:8px;bottom:8px;width:3px;border-radius:3px;background:linear-gradient(var(--ac),var(--ac) 45%,#9AA6B4 60%,#9AA6B4)}
+.tl li{position:relative;margin:0 0 26px}
+.tl li::before{content:"";position:absolute;left:-28px;top:6px;width:16px;height:16px;border-radius:50%;background:var(--b);box-shadow:0 0 0 4px var(--ac)}
+.tl li.quiet::before{box-shadow:0 0 0 4px #9AA6B4}
+.tl .y{font-weight:700;color:var(--ac)}
+.tl li.quiet .y{color:var(--mu)}
+/* шаги технологии */
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:28px 0;counter-reset:f}
+.flow div{padding:18px;position:relative}
+.flow div b{display:block;font-size:15px;color:var(--ac);margin-bottom:4px}
+@media (max-width:860px){.flow{grid-template-columns:1fr}}
+.tags{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.tags span{font-size:15px;padding:6px 14px;border-radius:999px;box-shadow:inset 2px 2px 5px var(--sh),inset -2px -2px 5px var(--hl);color:var(--mu)}
+/* связи */
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin:26px 0}
+.links .recess{padding:18px 20px}
+.links h3{font-size:clamp(20px,2.4vw,24px);margin:0 0 6px;line-height:1.3}
+.links p{margin:8px 0 0}
+/* финансы */
+.fin{padding:18px 18px 10px;margin:24px 0}
+.fin .row{display:grid;grid-template-columns:48px 1fr 92px;gap:12px;align-items:center;padding:7px 6px;border-radius:12px}
+.fin .row.act{background:rgba(61,107,224,.09)}
+.fin .bar{height:22px;border-radius:8px;background:#9FB4D8;position:relative}
+.fin .row.act .bar{background:var(--ac)}
+.fin .rv{font-size:15px;color:var(--mu);margin-left:8px;white-space:nowrap;position:absolute;left:100%;top:50%;transform:translateY(-50%)}
+.fin .pf{font-weight:700;text-align:right;white-space:nowrap}
+.fin .pf.neg{color:var(--heat)} .fin .pf.pos{color:#1E7A52}
+.fin .hd{font-size:15px;color:var(--mu)}
+@media (max-width:600px){.fin{padding:12px 8px 6px}.fin .row{grid-template-columns:40px 1fr 70px;gap:8px}.fin .rv{display:none}}
+/* рынки */
+.mk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px;margin:24px 0}
+.mk .recess{padding:18px 20px}
+.meter{height:16px;border-radius:999px;box-shadow:var(--dn);margin:10px 0 4px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ac);border-radius:999px}
+/* сравнение */
+.cmp{margin:30px 0}
+.cmp .row{display:grid;grid-template-columns:1fr 1.3fr 1.3fr;gap:18px;padding:16px 4px;border-bottom:1px solid #CFD6DF}
+.cmp .row.h{font-weight:700;border-bottom:2px solid #B9C2CD}
+.cmp .row .c{font-weight:700}
+.cmp .a8{color:var(--mu)}
+.cmp .pr{color:var(--ink)}
+.cmp .lbl{display:none;font-size:15px;color:var(--mu);font-weight:600}
+@media (max-width:760px){.cmp .row{grid-template-columns:1fr;gap:6px}.cmp .row.h{display:none}.cmp .lbl{display:block}}
+.seg2{display:inline-flex;gap:6px;padding:6px;border-radius:18px;box-shadow:var(--up)}
+.seg2 .btn{box-shadow:none;min-height:44px}
+.seg2 .btn:hover{box-shadow:var(--up-s)}
+.seg2 .btn.on{box-shadow:var(--dn)}
+.scap{min-height:3.2em}
+
+/* финал */
+.three{counter-reset:t;list-style:none;padding:0;margin:28px 0}
+.three li{position:relative;padding:0 0 0 62px;margin:0 0 24px}
+.three li::before{counter-increment:t;content:counter(t);position:absolute;left:0;top:-4px;width:44px;height:44px;border-radius:50%;
+  box-shadow:var(--dn);color:var(--ac);display:grid;place-items:center;font-weight:700}
+.note{padding:22px 24px;margin:28px 0}
+.note p:last-child{margin:0}
+.src li{margin-bottom:.4em;word-break:break-word}
+footer{padding:40px 24px 60px;text-align:center}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div class="nojs-note">Анимации и интерактивные схемы работают, если открыть файл в обычном браузере. Ниже статичная версия.</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11.5v-2a1.5 1.5 0 1 1 3 0V12"/><path d="M14 10.5a1.5 1.5 0 0 1 3 0V12"/><path d="M17 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2 .2a6 6 0 0 1-5-2.7L7 19c-.3-.5-1.4-2.3-3.3-5.5a1.5 1.5 0 0 1 .5-2 1.9 1.9 0 0 1 2.3.3L8 13"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 17l-18 0"/><path d="M6 10l-3 -3l3 -3"/><path d="M3 7l18 0"/><path d="M18 20l3 -3l-3 -3"/></symbol>
+</svg>
+<!-- HERO -->
+<section class="hero">
+  <div class="head">
+    <p class="caption reveal">Расследование · патенты · сравнение</p>
+    <h1 class="reveal" style="transition-delay:.08s">Разбор истории с талой водой</h1>
+    <p class="lead reveal" style="transition-delay:.16s">В 2016 году на полках появилась премиальная вода «Талая», очищенная замораживанием. Через два года бренд перестал продвигаться, а потом исчез. Разбираем, кто её выпускал, какая технология стоит за похожими установками и чем от неё отличаются патенты PRISTINAM.</p>
+    <p class="caption reveal" style="transition-delay:.24s">Срез данных: 30 ноября 2026 года</p>
+  </div>
+  <div class="wide screen reveal" style="transition-delay:.3s"><div class="scr"><canvas id="heroCv" aria-hidden="true"></canvas></div></div>
+</section>
+<nav class="nav" aria-label="Разделы">
+  <a href="#inv">Расследование</a><a href="#a8">Патент «Группы А8»</a><a href="#pr">Патенты PRISTINAM</a><a href="#cmp">Сравнение</a>
+</nav>
+
+<!-- ЧАСТЬ: РАССЛЕДОВАНИЕ -->
+<section class="part" id="inv">
+  <p class="caption reveal">Часть первая</p>
+  <h2 class="reveal">История «Талой»</h2>
+  <p class="lead reveal">Кто выпускал воду, как её продвигали и что известно о том, почему она пропала.</p>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Кто выпускал воду</h2>
+    <p class="reveal">Бренд «Талая» (TALAY) принадлежал ООО «Объединённая водная компания», сокращённо ОВК. Это крупный производитель упакованной воды со своим заводом на Ставрополье. «Талая» была одной из более чем десяти марок компании.</p>
+  </div>
+  <div class="wide">
+    <div class="recess facts reveal">
+      <div><div class="k">Юридическое лицо</div><div class="v">ООО «Объединённая водная компания»</div></div>
+      <div><div class="k">ИНН · ОГРН</div><div class="v">4205123314 · 1074205003069</div></div>
+      <div><div class="k">Регистрация</div><div class="v">14 февраля 2007 года</div></div>
+      <div><div class="k">Завод</div><div class="v">Ставропольский край, с. Винсады, Черкесское шоссе, 2-й км</div></div>
+      <div><div class="k">Уставный капитал</div><div class="v">401,1 млн ₽</div></div>
+      <div><div class="k">Статус</div><div class="v">Действующая компания</div></div>
+      <div><div class="k">Розлив в 2018 году</div><div class="v">Около 400 тыс. л в сутки на весь завод, по заявлению компании</div></div>
+      <div><div class="k">Штат</div><div class="v">134 человека в 2018, 98 в 2023, 99 в 2025</div></div>
+    </div>
+  </div>
+  <div class="wrap">
+    <h3 class="lead reveal" style="color:var(--ink);font-weight:700;margin-top:40px">Кому принадлежит компания</h3>
+    <div class="shares reveal" role="img" aria-label="Доли: ЗПИФ «Ладога» 77,79%, Роберт Чагаров 15%, сама ОВК 7,21%">
+      <div style="width:77.79%;background:#3D6BE0">77,79%</div><div style="width:15%;background:#7C95D9">15%</div><div style="width:7.21%;background:#9AA6B4"></div>
+    </div>
+    <ul class="legend reveal">
+      <li><i style="background:#3D6BE0"></i><span>ЗПИФ «Ладога», управляющая компания «Интеллект-Капитал»</span><b>77,79%</b></li>
+      <li><i style="background:#7C95D9"></i><span>Роберт Сеит-Умарович Чагаров. В 2017 году исполнительный директор и публичный представитель проекта</span><b>15%</b></li>
+      <li><i style="background:#9AA6B4"></i><span>Сама ООО «Объединённая водная компания»</span><b>7,21%</b></li>
+    </ul>
+    <p class="caption reveal" style="margin-top:12px">Доли относятся к современному срезу, не к периоду запуска. Среди исторических участников: Stratford Investing Corporation и Nilder Investments Limited. Правопредшественник по реконну: ООО «Славяновская». Спор о скважине № 79 на Бештау со «Талой» не связан: такая связь не установлена.</p>
+    <div class="recess facts reveal" style="margin-top:22px">
+      <div><div class="k">Генеральный директор в период запуска</div><div class="v">Владислав Смольский, до 29 мая 2025 года</div></div>
+      <div><div class="k">Генеральный директор сейчас</div><div class="v">Виталий Шульгинов, с 29 мая 2025 года</div></div>
+      <div><div class="k">Главный технолог и главный инженер</div><div class="v">Не установлены</div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Что за продукт</h2>
+    <p class="reveal">Премиальная питьевая вода, очищенная замораживанием. Оборудование, по словам руководителя, закупили в 2015 году, коммерческий запуск прошёл в феврале 2016 года. На старте воду разливали в фигурное стекло 0,25 и 0,5 л, в том же году добавили ПЭТ 0,5 л, а к 2018 году линейка выросла до 1,25 л. Оформление: прозрачная фигурная бутылка, голубая этикетка и снежинка.</p>
+    <div class="stats">
+      <div class="stat recess reveal"><div class="num">≈70 ₽</div><div class="caption">розничная цена бутылки «Талой» в 2017 году</div></div>
+      <div class="stat recess reveal" style="transition-delay:.09s"><div class="num">35–40 ₽</div><div class="caption">«Пилигрим Талая» в 2017 году. Сопоставимость объёмов не проверена</div></div>
+    </div>
+    <p class="reveal">Награды: золото «Продэкспо-2016» и награды 2016–2018 годов по заявлениям производителя. Исторический сайт talaya.info. Штрихкоды: 4640001855207 (стекло 0,5 л) и 4640001855863. Сейчас карточка производителя неактивна, а у «Водовоза» товар снят с продажи.</p>
+  </div>
+  <div class="wide">
+    <div class="links">
+      <div class="recess reveal"><div class="k caption">Товарный знак</div><h3>ТАЛАЯ · № 498445</h3><p>Регистрация 2003 года по заявке 2002 года. История перехода права требует проверки.</p></div>
+      <div class="recess reveal"><div class="k caption">Товарный знак</div><h3>TALAY · № 618204</h3><p>Зарегистрирован 31 мая 2017 года.</p></div>
+      <div class="recess reveal"><div class="k caption">Товарный знак</div><h3>ТАЛАЯ · № 621904</h3><p>Зарегистрирован 3 июля 2017 года.</p></div>
+      <div class="recess reveal"><div class="k caption">Товарный знак</div><h3>MELT · номер не установлен</h3><p>Упоминается в предыдущем исследовании.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Хронология</h2>
+    <p class="reveal">Яркий старт в 2016 году, экспортные планы в 2017 году и тишина после осени 2018 года.</p>
+    <ol class="tl">
+      <li class="reveal"><span class="y">2015</span><br>Закупка оборудования и внедрение технологии, по интервью Роберта Чагарова.</li>
+      <li class="reveal"><span class="y">Февраль 2016</span><br>Коммерческий запуск и золото «Продэкспо».</li>
+      <li class="reveal"><span class="y">Весна 2016</span><br>Презентация закупщикам HoReCa в Сочи.</li>
+      <li class="reveal"><span class="y">Июль 2016</span><br>Реклама на «Киноафише» и Popcornnews, участие в мероприятии «Инвитро».</li>
+      <li class="reveal"><span class="y">Май 2017</span><br>Чагаров сообщает о первых отгрузках TALAY в Торонто.</li>
+      <li class="reveal"><span class="y">2017</span><br>Регистрация товарных знаков TALAY и ТАЛАЯ.</li>
+      <li class="reveal"><span class="y">2018</span><br>Ассортимент расширен до 1,25 л.</li>
+      <li class="reveal"><span class="y">3 сентября 2018</span><br>Последняя профильная публикация в изученном архиве.</li>
+      <li class="quiet reveal"><span class="y">2019</span><br>Ликвидация ООО «Группа А8». Вступает в силу ТР ЕАЭС 044/2017.</li>
+      <li class="quiet reveal"><span class="y">2020</span><br>Ликвидация ООО «ОВК - Маркетинг и продажи».</li>
+      <li class="quiet reveal"><span class="y">2020–2023</span><br>В просмотренных новостях ОВК отдельной активности бренда не обнаружено.</li>
+      <li class="quiet reveal"><span class="y">2026</span><br>Карточка производителя неактивна, у «Водовоза» товар снят с продажи.</li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Какую технологию заявляли</h2>
+    <p class="reveal">В рекламе ОВК описывала четыре этапа. Паспорт установки найти не удалось, поэтому ниже только то, что компания говорила о себе.</p>
+  </div>
+  <div class="wide">
+    <div class="flow">
+      <div class="recess reveal"><b>Этап 1</b>Предварительная фильтрация и отделение первой фракции льда</div>
+      <div class="recess reveal" style="transition-delay:.08s"><b>Этап 2</b>Намораживание основной массы льда</div>
+      <div class="recess reveal" style="transition-delay:.16s"><b>Этап 3</b>Таяние при температуре не выше +5 °C</div>
+      <div class="recess reveal" style="transition-delay:.24s"><b>Этап 4</b>Розлив</div>
+    </div>
+  </div>
+  <div class="wrap">
+    <p class="reveal">В рекламных публикациях встречаются разные температуры таяния: 0…+2 °C, +4 °C и до +5 °C. Снижение содержания дейтерия измерениями не подтверждено; расчёт из реконна не является лабораторным результатом ОВК.</p>
+    <p class="reveal" style="font-weight:700;margin-bottom:4px">Что не установлено</p>
+    <div class="tags reveal"><span>источник воды</span><span>TDS</span><span>pH</span><span>концентрация дейтерия</span><span>выход очищенной фракции</span><span>параметры концентрата</span><span>рекуперация тепла</span><span>энергозатраты</span><span>производительность линии</span></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Кто поставил оборудование</h2>
+    <p class="reveal">По словам руководителя, ОВК купила оборудование в 2015 году. Поставщик не назван. В публикации 2018 года упоминалось итальянское и немецкое оборудование завода в целом, без указания, откуда линия для TALAY. Ниже организации, которые проверялись как возможные связи.</p>
+  </div>
+  <div class="wide">
+    <div class="links">
+      <div class="recess reveal"><span class="badge b-no">связь не доказана</span><h3 style="margin-top:10px">ООО «Группа А8» · TALTAL</h3><p>Очистка перекристаллизацией. Именно её патент EA023930 разобран во второй части.</p></div>
+      <div class="recess reveal"><span class="badge b-unk">связь не установлена</span><h3 style="margin-top:10px">«Роса» · «Аква форте»</h3><p>Опытно-промышленное вымораживание. Исследование 2012 года, установка на ГРС «Московская Славянка», ТУ 0131-001-35482840-10.</p></div>
+      <div class="recess reveal"><span class="badge b-unk">связь не установлена</span><h3 style="margin-top:10px">«Криомаш-БЗКМ»</h3><p>Криогенное оборудование, ИНН 5001026314. Признано банкротом 5 марта 2025 года, дело А41-4136/2024. Это не обязательно то же юрлицо, что НПО «Криомаш».</p></div>
+      <div class="recess reveal"><span class="badge b-unk">связь не установлена</span><h3 style="margin-top:10px">НПО «Криомаш»</h3><p>Отдельная организация.</p></div>
+      <div class="recess reveal"><span class="badge b-yes">коммерческая связь известна</span><h3 style="margin-top:10px">ООО «ОВК - Маркетинг и продажи»</h3><p>Оптовая продажа продукции ОВК, Москва, ИНН 7701787156. Ликвидация начата 20 ноября 2019 года, в 2019 году в штате 1 сотрудник, ликвидирована в 2020 году. Роль в TALAY не установлена.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Деньги компании</h2>
+    <p class="reveal">Выручка и чистая прибыль ОВК в миллионах рублей. Это показатели всего юрлица, а не бренда: выручка TALAY, объём продаж, себестоимость, маржа и рекламный бюджет не раскрыты. Подсвечены годы, когда бренд активно продвигали.</p>
+    <div class="recess fin reveal" id="fin" role="table" aria-label="Выручка и чистая прибыль ОВК по годам"></div>
+    <p class="caption reveal">Прибыль за 2019–2020 годы в сумме 116 млн ₽. Связь этой прибыли с исчезновением бренда не установлена.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Где продавали</h2>
+    <p class="reveal">В 2017 году продажи всей ОВК распределялись так:</p>
+  </div>
+  <div class="wide">
+    <div class="mk">
+      <div class="recess reveal"><div class="k caption">Сетевой ритейл</div><div class="num" style="font-size:clamp(36px,5vw,52px)">35%</div><div class="meter"><i style="width:35%"></i></div></div>
+      <div class="recess reveal"><div class="k caption">Экспорт</div><div class="num" style="font-size:clamp(36px,5vw,52px)">15%</div><div class="meter"><i style="width:15%"></i></div></div>
+    </div>
+    <div class="links">
+      <div class="recess reveal"><span class="badge b-yes">отгрузки по заявлению</span><h3 style="margin-top:10px">Канада</h3><p>Первые отгрузки TALAY в Торонто, по словам руководителя.</p></div>
+      <div class="recess reveal"><span class="badge b-plan">переговоры</span><h3 style="margin-top:10px">США, Германия, Франция, Польша, Болгария, Китай, Сингапур, Монголия</h3></div>
+      <div class="recess reveal"><span class="badge b-unk">планы ОВК</span><h3 style="margin-top:10px">Таиланд, страны Персидского залива, Бразилия</h3><p>Для Таиланда упоминалась сеть 7-Eleven.</p></div>
+      <div class="recess reveal"><span class="badge b-unk">продажи TALAY не подтверждены</span><h3 style="margin-top:10px">Сети в России</h3><p>X5, «Азбука вкуса», «Ашан», «Дикси», Fix Price, «Седьмой континент», «Верный», «Монетка», «Кировский» были клиентами ОВК. Отдельно продажи «Талой» в них не подтверждены. У «Водовоза» была товарная карточка, сейчас товар снят с продажи. Для HoReCa проводилась презентация закупщикам.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Почему бренд пропал</h2>
+    <p class="reveal">Факт: после 2018 года отдельные новости о бренде в изученном архиве не найдены, товарные карточки неактивны. Точная дата остановки производства неизвестна. Публичных сообщений об отзыве продукции или запрете тоже нет.</p>
+    <p class="reveal">ТР ЕАЭС 044/2017 вступил в силу 1 января 2019 года. Его требования к маркировке природного происхождения могли повлиять на позиционирование, но применение регламента конкретно к ОВК не установлено.</p>
+    <p class="reveal" style="font-weight:700;margin-bottom:4px">Гипотезы, ни одна не подтверждена документами</p>
+    <div class="tags reveal"><span>недостаточная рентабельность</span><span>низкая оборачиваемость</span><span>слабая повторная покупка</span><span>размытое позиционирование</span><span>оптимизация портфеля</span><span>реорганизация продаж</span><span>регуляторные ограничения</span><span>производственные трудности</span><span>прекращение поддержки поставщиком</span></div>
+    <p class="reveal" style="font-weight:700;margin:26px 0 4px">Что так и не удалось выяснить</p>
+    <div class="tags reveal"><span>поставщик оборудования</span><span>технолог</span><span>состав воды</span><span>объём продаж</span><span>себестоимость</span><span>маржа</span><span>дата последней отгрузки</span><span>причина прекращения выпуска</span></div>
+  </div>
+</section>
+<!-- ЧАСТЬ: ПАТЕНТ А8 -->
+<section class="part" id="a8">
+  <p class="caption reveal">Часть вторая</p>
+  <h2 class="reveal">Патент «Группы А8»</h2>
+  <p class="lead reveal">Как работает установка из евразийского патента EA023930. Это технология другой компании: её связь с ОВК и «Талой» не доказана.</p>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Кто такая «Группа А8»</h2>
+    <p class="reveal">Небольшая компания из наукограда Кольцово под Новосибирском. Её проект TALTAL предназначался в основном для порционной продажи воды: в 2014 году компания показывала автомат. Разработчик технологии Сергей Валерьевич Зоткин. Доказательств, что «Группа А8» поставила заводскую линию для ОВК, нет.</p>
+  </div>
+  <div class="wide">
+    <div class="recess facts reveal">
+      <div><div class="k">ИНН · ОГРН</div><div class="v">5433193217 · 1135476082829</div></div>
+      <div><div class="k">Регистрация</div><div class="v">13 мая 2013 года</div></div>
+      <div><div class="k">Уставный капитал</div><div class="v">3,22 млн ₽</div></div>
+      <div><div class="k">Чистый убыток в 2017 году</div><div class="v">207 тыс. ₽</div></div>
+      <div><div class="k">Последний указанный директор</div><div class="v">Юрий Николаевич Назаров</div></div>
+      <div><div class="k">Ликвидация</div><div class="v">27 марта 2019 года, банкротство не установлено</div></div>
+    </div>
+  </div>
+  <div class="wrap">
+    <p class="reveal">Патенты компании: RU 2557628, EA 023930, EA 024704 и EA 025739. Дальше разобран EA 023930. Уже после ликвидации «Группы А8», в 2022 году, Зоткин получил патент RU 2788566 на теплообменный бак для такой же очистки; патентообладатель ООО «СИСТЕМА 369».</p>
+  </div>
+</section>
+
+<!-- СЦЕНА 1. КУБИК -->
+<section>
+  <div class="split">
+    <div class="wrap reveal">
+      <h2>Загляните в кубик льда из морозилки</h2>
+      <p>Края у него прозрачные, а в середине мутное облачко. Вода в форме замерзает снаружи внутрь, и фронт льда сдвигает всё растворённое (соли, газы, мелкие примеси) к центру. Середина замерзает последней, туда и собирается лишнее.</p>
+      <p class="caption">Покрутите кубик пальцем или мышкой. Янтарные точки показывают примеси, которые лёд не взял в себя.</p>
+    </div>
+    <div class="stage reveal" style="transition-delay:.12s"><div class="screen"><div class="scr"><span class="tag js-flex"><svg><use href="#i-hand"/></svg>крутите</span>
+      <canvas id="cubeCv" aria-label="Вращающийся кубик льда с примесями в центре"></canvas>
+      <svg class="fallback" viewBox="0 0 400 400" aria-hidden="true">
+        <polygon points="200,40 340,110 340,280 200,360 60,280 60,110" fill="rgba(142,220,242,.18)" stroke="#BDEFFF" stroke-width="2"/>
+        <polygon points="200,40 340,110 200,180 60,110" fill="rgba(142,220,242,.3)" stroke="#BDEFFF" stroke-width="2"/>
+        <line x1="200" y1="180" x2="200" y2="360" stroke="#BDEFFF" stroke-width="2"/>
+        <circle cx="200" cy="215" r="48" fill="rgba(224,160,64,.45)"/>
+        <circle cx="200" cy="215" r="24" fill="rgba(224,160,64,.7)"/>
+      </svg>
+    </div></div></div>
+  </div>
+</section>
+
+<!-- СЦЕНА 2. РЕШЁТКА -->
+<section>
+  <div class="wrap reveal">
+    <h2>Почему лёд не берёт чужих</h2>
+    <p>Замерзая, молекулы воды встают в строгую шестиугольную решётку. Ион соли или посторонняя молекула в неё не помещается: место занято, размер не тот. Растущий кристалл отодвигает их в соседнюю жидкость, и с каждым миллиметром льда она становится солонее.</p>
+  </div>
+  <div class="wide reveal" style="transition-delay:.1s;margin-top:20px">
+    <div class="screen"><div class="scr">
+    <canvas id="latCv" style="height:clamp(380px,48vw,520px)" aria-label="Фронт льда растёт и отталкивает ионы примесей"></canvas>
+    <svg class="fallback" viewBox="0 0 800 300" aria-hidden="true">
+      <rect width="800" height="300" fill="#0E2132"/>
+      <g fill="rgba(142,220,242,.25)" stroke="#BDEFFF" stroke-width="1.5">
+        <polygon points="40,60 70,43 100,60 100,94 70,111 40,94"/><polygon points="100,60 130,43 160,60 160,94 130,111 100,94"/>
+        <polygon points="160,60 190,43 220,60 220,94 190,111 160,94"/><polygon points="70,111 100,94 130,111 130,145 100,162 70,145"/>
+        <polygon points="130,111 160,94 190,111 190,145 160,162 130,145"/><polygon points="40,162 70,145 100,162 100,196 70,213 40,196"/>
+        <polygon points="100,162 130,145 160,162 160,196 130,213 100,196"/><polygon points="160,162 190,145 220,162 220,196 190,213 160,196"/>
+      </g>
+      <line x1="245" y1="20" x2="245" y2="280" stroke="#8EDCF2" stroke-width="3"/>
+      <g fill="#E0A040"><circle cx="265" cy="80" r="7"/><circle cx="272" cy="140" r="7"/><circle cx="262" cy="200" r="7"/><circle cx="290" cy="110" r="7"/><circle cx="285" cy="235" r="7"/><circle cx="420" cy="160" r="7"/><circle cx="560" cy="90" r="7"/></g>
+      <text x="60" y="270" fill="#BDEFFF" font-size="18">лёд</text><text x="470" y="270" fill="#E0A040" font-size="18">вода с примесями</text>
+    </svg>
+    </div></div>
+    <p class="caption" style="text-align:center;margin-top:12px">Слева растёт лёд, справа жидкость. Янтарные шарики со знаками «+» и «−» изображают ионы солей: фронт отталкивает их, и у границы становится тесно.</p>
+  </div>
+  <div class="wrap reveal" style="margin-top:40px">
+    <p>Отсюда название метода: <span class="term" tabindex="0" role="button" aria-expanded="false" data-def="Очистка через повторное образование кристаллов. Примеси остаются в жидкости, а кристаллы выходят чище исходного вещества.">перекристаллизация</span>. Воду замораживают, лёд отделяют от <span class="term" tabindex="0" role="button" aria-expanded="false" data-def="Остаток незамёрзшей воды, куда лёд вытеснил соли и примеси. В патенте он называется жидким концентратом примесей." style="--tx:-70%">рассола</span>, а сам лёд растапливают.</p>
+  </div>
+</section>
+
+<!-- СЦЕНА 3. ПРОБЛЕМА -->
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Чем были плохи прежние аппараты</h2>
+    <p class="reveal">Автор патента разбирает предшественников. Ближайший из них, термоэлектрический очиститель с прямоугольным рабочим баком, выдавал за раз литр-два. Цикл у таких устройств занимал часов семь-восемь, а с большим объёмом ещё дольше. Качество очистки авторы тоже называют недостаточным.</p>
+    <div class="stats">
+      <div class="stat recess reveal"><div class="num">1–2 л</div><div class="caption">талой воды за цикл у прежних устройств</div></div>
+      <div class="stat recess reveal" style="transition-delay:.09s"><div class="num">7–8 ч</div><div class="caption">длительность цикла и больше</div></div>
+    </div>
+    <p class="reveal">Была и третья претензия. По утверждению авторов, талая вода за несколько часов теряет свои полезные свойства, поэтому её приходилось выпивать сразу. К этому утверждению вернёмся в конце.</p>
+  </div>
+</section>
+
+<!-- СЦЕНА 4. ЩЕЛЬ + ВИДЖЕТ -->
+<section>
+  <div class="wrap reveal">
+    <h2>Плоский бак вместо кастрюли</h2>
+    <p>Лёд проводит тепло хуже металла. Чем толще намёрзший слой, тем труднее холоду пробиться сквозь него к ещё жидкой воде, и заморозка замедляется. Поэтому бак в патенте сделан прямоугольной коробкой с плоской щелевидной полостью. Охлаждается одна широкая стенка, лёд нарастает на ней тонким слоем, а площадь теплообмена при том же объёме получается большой.</p>
+    <p class="caption">Подвигайте слайдер и сравните толщину слоя с указанной в патенте (2,5–3 см).</p>
+  </div>
+  <div class="widget reveal" style="transition-delay:.1s">
+    <label>Толщина слоя льда
+      <input type="range" id="thk" min="1" max="10" step="0.5" value="3" aria-label="Толщина слоя льда, см">
+      <span class="out" id="thkV">3 см</span></label>
+    <div class="screen"><div class="scr"><canvas id="slabCv" aria-label="Скорость промерзания слоя в зависимости от толщины"></canvas></div></div>
+    <div class="recess js-only" style="padding:16px 20px;margin-top:20px"><p id="slabOut" style="margin:0;font-weight:700"></p></div>
+    <p class="caption" style="margin:14px 0 0">Оценка по классической задаче Стефана: время промерзания растёт примерно как квадрат толщины слоя. Это физика процесса, а не данные из патента.</p>
+  </div>
+</section>
+
+<!-- КУЛЬМИНАЦИЯ -->
+<section style="padding-bottom:40px">
+  <div class="wrap reveal">
+    <h2>Один цикл, кадр за кадром</h2>
+    <p class="lead">Прокручивайте страницу: каждый экран соответствует одной фазе работы бака. Все цифры взяты из описания патента.</p>
+    <p class="caption">Ширина щели на рисунке увеличена, чтобы было видно, что происходит внутри.</p>
+  </div>
+</section>
+<div class="pin" id="pin">
+  <div class="sticky">
+    <div class="phase">
+      <div class="caption" id="phK">Фаза 1 из 7</div>
+      <div class="title" id="phT">Наполнение</div>
+      <div class="body" id="phB"></div>
+      <div class="recess disp">
+        <div><div class="k">Термо&shy;элементы</div><div class="v" id="hudT">выкл</div></div>
+        <div><div class="k">Клапаны</div><div class="v" id="hudV"></div></div>
+        <div><div class="k">Ключевое</div><div class="v" id="hudN"></div></div>
+      </div>
+      <div class="phbtns" id="phBar" role="group" aria-label="Перейти к фазе"></div>
+    </div>
+    <div class="screen"><div class="scr"><canvas id="tankCv" aria-label="Бак в разрезе: фазы цикла очистки"></canvas></div></div>
+  </div>
+  <div class="fallback-phases">
+    <svg class="fallback" viewBox="0 0 600 300" aria-hidden="true" style="margin-bottom:24px">
+      <rect x="150" y="40" width="300" height="220" fill="none" stroke="#9DB3C2" stroke-width="3"/>
+      <rect x="138" y="40" width="12" height="220" fill="#8EDCF2"/>
+      <rect x="150" y="95" width="110" height="165" fill="rgba(190,240,255,.6)" stroke="#BDEFFF"/>
+      <rect x="260" y="95" width="190" height="165" fill="rgba(224,160,64,.35)"/>
+      <text x="40" y="150" fill="#8EDCF2" font-size="16">стенка 4</text><text x="460" y="150" fill="#9DB3C2" font-size="16">стенка 5</text>
+      <text x="165" y="285" fill="#BDEFFF" font-size="16">лёд 2,5–3 см</text><text x="300" y="285" fill="#E0A040" font-size="16">рассол</text>
+    </svg>
+    <ol>
+      <li>Наполнение: клапаны 14, 17, 18 и насос 15 подают отфильтрованную и обработанную ультрафиолетом воду, бак заполняется примерно на ¾.</li>
+      <li>Изоляция: клапаны 17 и 18 закрываются.</li>
+      <li>Охлаждение: плата 39 включает охлаждающие термоэлементы 22 на стенке 4.</li>
+      <li>Заморозка: лёд растёт от стенки 4 к стенке 5 до 2,5–3 см и охлаждается до −4…−5 °C, примеси уходят в рассол.</li>
+      <li>Слив рассола: клапаны 30 и 31 за несколько минут сливают его в бак 28.</li>
+      <li>Оттаивание: термоэлементы 23 греют стенку до 6–15 °C, лёд тает за 0,5–1 ч.</li>
+      <li>Перелив: клапаны 8 и 9 отправляют талую воду в бак 7, где она хранится при 3–4 °C.</li>
+    </ol>
+  </div>
+</div>
+
+<!-- ПЕЛЬТЬЕ -->
+<section>
+  <div class="split rev">
+    <div class="wrap reveal">
+      <h2>Стенка, которая и морозит, и греет</h2>
+      <p>Холод и тепло здесь даёт <span class="term" tabindex="0" role="button" aria-expanded="false" data-def="Термоэлектрический модуль, или элемент Пельтье: пластина, которая при пропускании тока охлаждает одну свою сторону и нагревает другую.">термоэлемент</span>. Внутри него между двумя керамическими пластинами стоят столбики из полупроводников двух типов (на рисунке верхняя пластина приподнята, чтобы их было видно). Ток, проходя через них, переносит тепло с одной пластины на другую: одна остывает, другая греется. Стоит поменять направление тока, и пластины меняются ролями.</p>
+      <p>В патенте термоэлементы закреплены снаружи на стенке 4. Охлаждающие обозначены номером 22, нагревающие номером 23, и переключает их плата 39. Компрессора, как в домашнем холодильнике, в схеме нет.</p>
+      <p class="js-only"><button class="btn pri" id="pBtn" type="button"><svg><use href="#i-swap"/></svg>Поменять направление тока</button></p>
+    </div>
+    <div class="stage reveal" style="transition-delay:.12s">
+      <div class="screen"><div class="scr">
+      <canvas id="peltCv" aria-label="Термоэлемент: перенос тепла между пластинами"></canvas>
+      <svg class="fallback" viewBox="0 0 400 300" aria-hidden="true">
+        <rect x="60" y="60" width="280" height="22" fill="#8EDCF2"/><rect x="60" y="218" width="280" height="22" fill="#FF6F4F"/>
+        <g fill="#5A6F8A"><rect x="85" y="82" width="26" height="136"/><rect x="165" y="82" width="26" height="136"/><rect x="245" y="82" width="26" height="136"/></g>
+        <g fill="#8A8F99"><rect x="125" y="82" width="26" height="136"/><rect x="205" y="82" width="26" height="136"/><rect x="285" y="82" width="26" height="136"/></g>
+        <text x="60" y="48" fill="#8EDCF2" font-size="16">к стенке бака: холод</text><text x="60" y="270" fill="#FF6F4F" font-size="16">наружу: тепло</text>
+      </svg>
+      </div></div>
+      <div class="recess js-only" style="padding:14px 18px;margin-top:18px"><p id="pCap" style="margin:0;font-weight:600"></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- СИСТЕМА -->
+<section style="padding-bottom:20px">
+  <div class="wrap reveal">
+    <h2>Вся машина целиком</h2>
+    <p class="lead">Бак лишь сердце установки. Вокруг него водопровод, фильтр, хранилище, дозатор и линия отходов. Рабочих баков два, и устроены они одинаково.</p>
+  </div>
+</section>
+<section style="padding-top:20px">
+  <div class="scrolly">
+    <div class="sticky"><div class="recess">
+      <svg class="sys" id="sys" viewBox="0 0 1000 640" role="img" aria-label="Общая схема очистителя">
+        <!-- трубы -->
+        <path class="pipe" data-on="0" d="M30 90 H680"/>
+        <path class="pipe" data-on="0" d="M480 90 V170"/>
+        <path class="pipe" data-on="0" d="M680 90 V170"/>
+        <path class="pipe" data-on="3" d="M505 390 V425 H795 V300 H830"/>
+        <path class="pipe" data-on="3" d="M705 390 V425"/>
+        <path class="pipe amberp" data-on="2" d="M455 390 V505 H380"/>
+        <path class="pipe amberp" data-on="2" d="M655 390 V505 H455"/>
+        <path class="pipe amberp" data-on="2" d="M260 560 H60"/>
+        <path class="pipe" data-on="4" d="M880 380 V475"/>
+        <path class="pipe" data-on="4" d="M940 380 V610"/>
+        <!-- линии управления -->
+        <path class="ctrl" data-on="5" d="M300 210 H400"/>
+        <path class="ctrl" data-on="5" d="M180 300 V440 H430"/>
+        <path class="ctrl" data-on="5" d="M300 180 Q560 20 820 60"/>
+        <!-- водопровод -->
+        <rect x="14" y="70" width="34" height="40" rx="6" class="dev"/>
+        <!-- фильтр 16 -->
+        <rect x="250" y="62" width="110" height="56" rx="10" class="dev" data-on="0"/>
+        <text x="273" y="98" class="sm">фильтр + УФ</text>
+        <!-- насос 15 -->
+        <circle cx="195" cy="90" r="24" class="dev" data-on="0"/>
+        <path d="M185 78 L210 90 L185 102 Z" fill="#5B7080"/>
+        <!-- клапаны -->
+        <polygon class="valve" data-on="0" points="98,76 98,104 122,90"/><polygon class="valve" data-on="0" points="122,76 122,104 98,90"/>
+        <polygon class="valve" data-on="0" points="466,118 494,118 480,142"/><polygon class="valve" data-on="0" points="466,142 494,142 480,118"/>
+        <polygon class="valve" data-on="0" points="666,118 694,118 680,142"/><polygon class="valve" data-on="0" points="666,142 694,142 680,118"/>
+        <polygon class="valve" data-on="3" points="491,396 519,396 505,420"/><polygon class="valve" data-on="3" points="491,420 519,420 505,396"/>
+        <polygon class="valve" data-on="3" points="691,396 719,396 705,420"/><polygon class="valve" data-on="3" points="691,420 719,420 705,396"/>
+        <polygon class="valve amberp" data-on="2" points="441,440 469,440 455,464"/><polygon class="valve amberp" data-on="2" points="441,464 469,464 455,440"/>
+        <polygon class="valve amberp" data-on="2" points="641,440 669,440 655,464"/><polygon class="valve amberp" data-on="2" points="641,464 669,464 655,440"/>
+        <polygon class="valve amberp" data-on="2" points="150,546 150,574 174,560"/><polygon class="valve amberp" data-on="2" points="174,546 174,574 150,560"/>
+        <polygon class="valve" data-on="4" points="866,416 894,416 880,440"/><polygon class="valve" data-on="4" points="866,440 894,440 880,416"/>
+        <polygon class="valve" data-on="4" points="926,486 954,486 940,510"/><polygon class="valve" data-on="4" points="926,510 954,510 940,486"/>
+        <!-- бак 1 -->
+        <polygon class="tank-t" points="420,170 540,170 560,156 440,156"/>
+        <polygon class="tank-s" points="540,170 560,156 560,376 540,390"/>
+        <rect class="tank-f" x="420" y="170" width="120" height="220"/>
+        <rect class="lvl" data-on="0 1" x="424" y="225" width="112" height="161"/>
+        <rect class="icel" data-on="1 2" x="424" y="225" width="34" height="161"/>
+        <g data-tiles="1"><rect class="tile" x="404" y="184" width="12" height="40"/><rect class="tile" x="404" y="232" width="12" height="40"/><rect class="tile" x="404" y="280" width="12" height="40"/><rect class="tile" x="404" y="328" width="12" height="40"/></g>
+        <!-- бак 2 -->
+        <polygon class="tank-t" points="620,170 740,170 760,156 640,156"/>
+        <polygon class="tank-s" points="740,170 760,156 760,376 740,390"/>
+        <rect class="tank-f" x="620" y="170" width="120" height="220"/>
+        <rect class="lvl" data-on="0 1" x="624" y="225" width="112" height="161"/>
+        <rect class="icel" data-on="1 2" x="624" y="225" width="34" height="161"/>
+        <g data-tiles="1"><rect class="tile" x="604" y="184" width="12" height="40"/><rect class="tile" x="604" y="232" width="12" height="40"/><rect class="tile" x="604" y="280" width="12" height="40"/><rect class="tile" x="604" y="328" width="12" height="40"/></g>
+        <!-- бак 7 -->
+        <polygon class="tank-t" points="830,220 960,220 978,206 848,206"/>
+        <polygon class="tank-s" points="960,220 978,206 978,366 960,380"/>
+        <rect class="tank-f" x="830" y="220" width="130" height="160"/>
+        <rect class="lvl" data-on="3 4" x="834" y="262" width="122" height="114"/>
+        <text x="842" y="248" class="sm">3–4 °C</text>
+        <!-- дозатор -->
+        <path d="M858 480 H902 L896 540 H864 Z" class="dev" data-on="4"/>
+        <rect class="lvl" data-on="4" x="866" y="505" width="28" height="32"/>
+        <!-- бак 28 -->
+        <polygon class="tank-t" points="260,475 380,475 396,463 276,463"/>
+        <rect class="tank-f" x="260" y="475" width="120" height="110"/>
+        <rect class="lvl amberp" data-on="2" x="264" y="525" width="112" height="56"/>
+        <!-- канализация 34 -->
+        <rect x="20" y="545" width="40" height="40" rx="6" class="dev"/>
+        <path d="M26 556 H54 M26 565 H54 M26 574 H54" stroke="#5B7080" stroke-width="2"/>
+        <!-- насос 32 -->
+        <circle cx="215" cy="560" r="22" class="dev" data-on="2"/>
+        <path d="M225 549 L202 560 L225 571 Z" fill="#5B7080"/>
+        <!-- пульт 37 -->
+        <rect x="60" y="170" width="240" height="130" rx="14" class="dev" data-on="5"/>
+        <rect x="80" y="214" width="92" height="64" rx="6" fill="#20323F"/><rect x="188" y="214" width="92" height="64" rx="6" fill="#20323F"/>
+        <text x="80" y="200" class="sm">пульт 37</text>
+        <text x="104" y="254" style="fill:#8EDCF2">38</text><text x="212" y="254" style="fill:#8EDCF2">39</text>
+        <!-- датчики -->
+        <circle class="sensor" data-on="0 5" cx="530" cy="225" r="7"/><circle class="sensor" data-on="0 5" cx="730" cy="225" r="7"/>
+        <circle class="sensor" data-on="3 5" cx="950" cy="262" r="7"/><circle class="sensor" data-on="2 5" cx="370" cy="525" r="7"/>
+        <!-- подписи -->
+        <text x="12" y="140" class="sm">вода 20</text>
+        <text x="96" y="62">14</text><text x="183" y="56">15</text><text x="300" y="52">16</text>
+        <text x="440" y="134">17</text><text x="640" y="134">18</text>
+        <text x="455" y="210">1</text><text x="655" y="210">2</text>
+        <text x="520" y="415">8</text><text x="720" y="415">9</text>
+        <text x="410" y="458">30</text><text x="610" y="458">31</text>
+        <text x="890" y="200">7</text>
+        <text x="300" y="610">бак 28</text><text x="200" y="610">32</text><text x="148" y="535">33</text><text x="14" y="615" class="sm">канализация 34</text>
+        <text x="830" y="434">26</text><text x="840" y="570" class="sm">дозатор 25</text>
+        <text x="960" y="500">36</text><text x="905" y="632" class="sm">слив 35</text>
+      </svg>
+    </div></div>
+    <div class="steps">
+      <div class="step" data-state="0"><div><p class="lead">Наполнение</p><p>Из водопровода 20 вода идёт через клапан 14 к насосу 15, затем через блок 16 с механическим фильтром и ультрафиолетовой лампой. Клапаны 17 и 18 впускают её в рабочие баки 1 и 2. Датчики уровня 12 и 13 сообщают, когда бак заполнен примерно на ¾.</p></div></div>
+      <div class="step" data-state="1"><div><p class="lead">Заморозка</p><p>Клапаны закрыты. На стенках обоих баков работают охлаждающие термоэлементы, и на них нарастает слой льда толщиной 2,5–3 см.</p></div></div>
+      <div class="step" data-state="2"><div><p class="lead">Слив рассола</p><p>Клапаны 30 и 31 открываются, рассол стекает в сборный бак 28 с датчиком уровня 29. Оттуда насос 32 через обратный клапан 33 откачивает его в канализацию 34.</p></div></div>
+      <div class="step" data-state="3"><div><p class="lead">Оттаивание и перелив</p><p>Термоэлементы переходят на нагрев, лёд тает. Через клапаны 8 и 9 талая вода стекает в термостатический бак 7, где датчик 10 следит за уровнем, а температура держится на 3–4 °C.</p></div></div>
+      <div class="step" data-state="4"><div><p class="lead">Раздача</p><p>Клапан 26 и дозатор 25 наливают воду в тару потребителя. Невостребованную воду можно слить через клапан 36.</p></div></div>
+      <div class="step" data-state="5"><div><p class="lead">Мозг установки</p><p>Всем управляет микропроцессорный пульт 37 с двумя платами, 38 и 39. Он читает датчики уровня в баках, открывает и закрывает клапаны, включает насосы и переключает термоэлементы с холода на тепло.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ЧАСТЬ: PRISTINAM -->
+<section class="part" id="pr">
+  <p class="caption reveal">Часть третья</p>
+  <h2 class="reveal">Патенты PRISTINAM</h2>
+  <p class="lead reveal">Тот же природный принцип, что и у «Группы А8»: лёд вытесняет примеси. Но устройство другое, и главное в нём три идеи.</p>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Где защищена технология</h2>
+    <p class="reveal">ООО «ПРИСТИНАМ» подало международную заявку WO 2020139161 в декабре 2019 года. По ней получены патенты в семи юрисдикциях: России, Европе, США, Китае, Индии, Южной Корее и Швейцарии.</p>
+  </div>
+  <div class="wide">
+    <div class="links">
+      <div class="recess reveal"><span class="badge b-plan">Россия</span><h3 style="margin-top:10px">RU 2780068</h3><p>Система и способ очистки воды перекристаллизацией. Опубликован в 2022 году.</p></div>
+      <div class="recess reveal"><span class="badge b-plan">Россия</span><h3 style="margin-top:10px">RU 2782584 и RU 2786296</h3><p>Теплообменное устройство для такой системы. RU 2786296 опубликован в 2022 году.</p></div>
+      <div class="recess reveal"><span class="badge b-plan">Европа</span><h3 style="margin-top:10px">EP 3904296</h3><p>Система очистки перекристаллизацией и варианты теплообменных устройств.</p></div>
+      <div class="recess reveal"><span class="badge b-plan">США</span><h3 style="margin-top:10px">US 12017929</h3><p>Заявка подана 26 декабря 2019 года, патент выдан 25 июня 2024 года.</p></div>
+      <div class="recess reveal"><span class="badge b-plan">Ещё четыре страны</span><h3 style="margin-top:10px">Китай, Индия, Южная Корея, Швейцария</h3><p>Номера этих патентов в разборе не приводятся.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Идея первая: тепло не выбрасывается</h2>
+    <p class="reveal">Замерзая, вода отдаёт тепло, а чтобы растопить лёд, тепло нужно вернуть. В установке «Группы А8» термоэлементы сбрасывали тепло заморозки наружу, а лёд потом растапливали заново, тратя электричество. Патент PRISTINAM называет такие потери главной причиной дорогой очистки.</p>
+    <p class="reveal">В PRISTINAM две камеры работают в паре через холодильный контур с компрессором. Пока в одной вода замерзает, её тепло перекачивается во вторую, где тает лёд. Затем камеры меняются ролями.</p>
+  </div>
+  <div class="wide reveal" style="margin-top:28px">
+    <div style="display:flex;justify-content:center;margin-bottom:22px" class="js-flex"><div class="seg2" role="group" aria-label="Какую схему показать">
+      <button class="btn" type="button" id="hA8">Группа А8</button><button class="btn on" type="button" id="hPR">PRISTINAM</button>
+    </div></div>
+    <div class="screen"><div class="scr"><canvas id="heatCv" style="height:clamp(400px,min(62vh,110vw),640px)" aria-label="Куда уходит тепло заморозки"></canvas></div></div>
+    <div class="recess js-only" style="padding:14px 18px;margin-top:18px"><p id="heatCap" class="scap" style="margin:0;font-weight:600"></p></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Идея вторая: две ступени очистки</h2>
+    <p class="reveal">Камеры стоят каскадом, одна под другой. Вода, очищенная в верхней камере, стекает в нижнюю и проходит перекристаллизацию ещё раз. Концентрат примесей после каждой ступени уходит в отдельный бак.</p>
+  </div>
+  <div class="wide reveal" style="margin-top:28px">
+    <div class="screen"><div class="scr"><canvas id="cascCv" style="height:clamp(480px,72vh,720px)" aria-label="Каскад из двух камер"></canvas></div></div>
+    <div class="recess js-only" style="padding:14px 18px;margin-top:18px"><p id="cascCap" class="scap" style="margin:0;font-weight:600"></p></div>
+    <p class="caption" style="margin-top:12px">Количество янтарных точек условное: оно показывает принцип, а не результаты измерений.</p>
+  </div>
+</section>
+
+<section>
+  <div class="split">
+    <div class="wrap reveal">
+      <h2>Идея третья: кольцевая щель и движение воды</h2>
+      <p>Камера собрана из цилиндров, вставленных друг в друга. Вода замерзает в узкой кольцевой щели, поэтому фронт льда тоже получается кольцевым, а заморозка короче.</p>
+      <p>Цилиндрическая перегородка делит полость на зону охлаждения и зону рециркуляции. Её высота 0,8–0,9 от высоты корпуса, чтобы вода свободно обходила перегородку сверху во время заморозки. Без движения воды первичная заморозка идёт долго, и патент указывает на это как на недостаток прежних установок. В одном из вариантов (RU 2786296) в низ зоны охлаждения подаётся воздух, а конусный вытеснитель регулирует объём воды.</p>
+      <p class="caption">Схема упрощена: показаны корпус, перегородка, лёд и путь воды.</p>
+    </div>
+    <div class="stage reveal" style="transition-delay:.12s">
+      <div class="screen"><div class="scr"><span class="tag js-flex"><svg><use href="#i-hand"/></svg>крутите</span>
+        <canvas id="ringCv" aria-label="Кольцевая камера в разрезе"></canvas></div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="reveal">Режим под нужную воду</h2>
+    <p class="reveal">Перед циклом задаются параметры, которые должна получить вода: чистота в ppm, pH и окислительно-восстановительный потенциал. Контроллер подбирает под них алгоритм работы: интенсивность холода и тепла, работу компрессора и циркуляционного насоса.</p>
+    <p class="reveal">Остальное тепло тоже используется. Конденсатор отдаёт его баку, куда сливается концентрат, а на входе вода проходит через теплообменник в тепловом аккумуляторе и грубый фильтр.</p>
+  </div>
+</section>
+
+<!-- СРАВНЕНИЕ -->
+<section id="cmp">
+  <div class="wrap">
+    <h2 class="reveal">Сравнение двух подходов</h2>
+    <p class="reveal">Принцип у обоих один: лёд вытесняет примеси. Различается то, как устроена камера и что происходит с теплом.</p>
+  </div>
+  <div class="wide cmp">
+    <div class="row h"><div></div><div>«Группа А8», EA023930</div><div>PRISTINAM</div></div>
+    <div class="row reveal"><div class="c">Чем морозят и греют</div><div class="a8"><span class="lbl">«Группа А8»</span>Термоэлементы на стенке бака</div><div class="pr"><span class="lbl">PRISTINAM</span>Холодильный контур с компрессором</div></div>
+    <div class="row reveal"><div class="c">Тепло заморозки</div><div class="a8"><span class="lbl">«Группа А8»</span>Уходит наружу, лёд потом греют заново</div><div class="pr"><span class="lbl">PRISTINAM</span>Переносится в соседнюю камеру, где тает лёд</div></div>
+    <div class="row reveal"><div class="c">Ступени очистки</div><div class="a8"><span class="lbl">«Группа А8»</span>Одна: заморозка и таяние в одном баке</div><div class="pr"><span class="lbl">PRISTINAM</span>Две: верхняя камера, затем нижняя</div></div>
+    <div class="row reveal"><div class="c">Форма камеры</div><div class="a8"><span class="lbl">«Группа А8»</span>Плоская прямоугольная щель</div><div class="pr"><span class="lbl">PRISTINAM</span>Кольцевая щель между цилиндрами с перегородкой</div></div>
+    <div class="row reveal"><div class="c">Движение воды при заморозке</div><div class="a8"><span class="lbl">«Группа А8»</span>В описании не упоминается</div><div class="pr"><span class="lbl">PRISTINAM</span>Рециркуляция вокруг перегородки, в одном варианте подача воздуха</div></div>
+    <div class="row reveal"><div class="c">Настройка</div><div class="a8"><span class="lbl">«Группа А8»</span>Фазы по датчикам уровня и платам управления</div><div class="pr"><span class="lbl">PRISTINAM</span>Режим подбирается под заданные ppm, pH и ОВП</div></div>
+    <div class="row reveal"><div class="c">Патентная защита</div><div class="a8"><span class="lbl">«Группа А8»</span>Евразийский патент, прекратил действие в 2017–2018 годах</div><div class="pr"><span class="lbl">PRISTINAM</span>Семь юрисдикций, патент США выдан в 2024 году</div></div>
+  </div>
+</section>
+<!-- ФИНАЛ -->
+<section>
+  <div class="split">
+    <div class="wrap reveal">
+      <h2>Снова кубик льда</h2>
+      <p>В морозилке грязь сама уходит в середину кубика. Все установки из этого разбора делают то же самое, только управляемо. Разница в том, сколько энергии на это уходит, сколько раз воду очищают и как быстро намерзает лёд.</p>
+    </div>
+    <div class="stage reveal" style="transition-delay:.12s"><div class="screen"><div class="scr"><span class="tag js-flex"><svg><use href="#i-hand"/></svg>крутите</span>
+      <canvas id="cube2Cv" aria-label="Чистый кубик льда без примесей"></canvas>
+      <svg class="fallback" viewBox="0 0 400 400" aria-hidden="true"><polygon points="200,40 340,110 340,280 200,360 60,280 60,110" fill="rgba(142,220,242,.18)" stroke="#BDEFFF" stroke-width="2"/><polygon points="200,40 340,110 200,180 60,110" fill="rgba(142,220,242,.3)" stroke="#BDEFFF" stroke-width="2"/><line x1="200" y1="180" x2="200" y2="360" stroke="#BDEFFF" stroke-width="2"/></svg>
+    </div></div></div>
+  </div>
+  <div class="wrap" style="margin-top:80px">
+    <h2 class="reveal">Главное в трёх пунктах</h2>
+    <ol class="three">
+      <li class="reveal">«Талую» выпускала ОВК с февраля 2016 года. После осени 2018 года бренд перестал продвигаться, а причина остановки документами не установлена.</li>
+      <li class="reveal" style="transition-delay:.08s">Поставщик линии для «Талой» неизвестен. Патент «Группы А8» описывает похожий принцип, но связь этой компании с ОВК не доказана, а сам патент прекратил действие в 2017–2018 годах.</li>
+      <li class="reveal" style="transition-delay:.16s">Патенты PRISTINAM закрывают слабые места такой схемы: тепло заморозки идёт на таяние соседней камеры, вода очищается в две ступени, а кольцевая камера с циркуляцией быстрее намораживает лёд.</li>
+    </ol>
+    <h2 class="reveal" style="margin-top:80px">Судьба патента EA023930</h2>
+    <p class="reveal">Заявка подана 11 сентября 2013 года, патент выдан 29 июля 2016 года. В 2017 году он прекратил действие в Армении, Азербайджане, Беларуси, Казахстане, Киргизии, Таджикистане и Туркменистане, а в 2018 году в России. Причина в обоих случаях одна: не уплачены пошлины за поддержание.</p>
+    <div class="note recess reveal">
+      <p>Про «полезные свойства» талой воды. Авторы патента «Группы А8» пишут, что талая вода быстро их теряет и что холодное хранение дольше сохраняет её pH и окислительно-восстановительный потенциал. Это утверждения из текста патента. Патент описывает устройство и медицинским исследованием не является, а надёжных научных данных об особой пользе талой воды по сравнению с обычной чистой питьевой водой нет.</p>
+    </div>
+    <h2 class="reveal" style="margin-top:80px">Источники</h2>
+    <ul class="src caption reveal">
+      <li>OSINT-досье «Талая» / TALAY, срез 30.11.2026 (TALAY_recon.md). Новая проверка источников для этого разбора не проводилась.</li>
+      <li>Интервью Роберта Чагарова, 29.5.2017: <a href="https://monocle.ru/south/2017/04/vovremya-perelozhitsya-v-svoi-brendyi/">monocle.ru</a>. Пресс-релиз о запуске, 26.2.2016: <a href="https://openmarket.ru/PressReleaseopenmarket/PressReleaseShow.asp?id=591980">openmarket.ru</a>.</li>
+      <li>Карточка TALAY на сайте ОВК: <a href="https://www.ovkwaters.ru/good/detail.php?ID=10">ovkwaters.ru</a>. Архив кампании ОВК: <a href="https://www.ovkwaters.ru/news/detail.php?ID=220">ovkwaters.ru</a>. Технологическое описание: <a href="https://drinkinfo.ru/brand/talaya-pit-evaya-voda-868">drinkinfo.ru</a>.</li>
+      <li>Карточка ОВК: <a href="https://www.rusprofile.ru/id/1673707">rusprofile.ru</a>. ТР ЕАЭС 044/2017: <a href="https://kodeks.karelia.ru/api/show/456090353">kodeks.karelia.ru</a>.</li>
+      <li>Публикация о TALTAL, 2014: <a href="https://www.sobaka.ru/nsk/city/city/27941">sobaka.ru</a>. Установка «Роса»: <a href="https://www.tekhnosfera.com/uluchshenie-potrebitelskih-kachestv-pitievoy-vody-metodom-nizkotemperaturnogo-zamorazhivaniya">tekhnosfera.com</a>. Банкротство «Криомаш-БЗКМ»: <a href="https://base.garant.ru/69527438/">base.garant.ru</a>.</li>
+      <li>Патент EA023930B1: <a href="https://patents.google.com/patent/EA023930B1/en">patents.google.com</a>. Патент RU2788566C1: <a href="https://patents.google.com/patent/RU2788566C1/en">patents.google.com</a>.</li>
+      <li>Патенты PRISTINAM: <a href="https://patents.google.com/patent/US12017929">US12017929B2</a>, <a href="https://data.epo.org/gpi/EP3904296A4">EP3904296</a>, <a href="https://patents.google.com/patent/WO2020139161A1/ru">WO2020139161A1</a>, <a href="https://patenton.ru/patent/RU2780068C1/en">RU2780068C1</a>, <a href="https://patenton.ru/patent/RU2786296C1/en">RU2786296C1</a>.</li>
+      <li>Оценка скорости промерзания в виджете: классическая задача Стефана о нарастании льда.</li>
+    </ul>
+  </div>
+</section>
+<footer class="caption">Схемы нарисованы по текстам описаний патентов и упрощены. Связи между компаниями приведены так, как они установлены в досье: «не доказана» и «не установлена» означают именно это.</footer>
+<script>
+const REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DPR=()=>Math.min(devicePixelRatio||1,2);
+const clamp01=x=>x<0?0:x>1?1:x, ease=x=>1-Math.pow(1-x,3), lerp=(a,b,t)=>a+(b-a)*t;
+function fit(cv,w,h){const d=DPR();const W=Math.round(w*d),H=Math.round(h*d);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}const cx=cv.getContext('2d');cx.setTransform(d,0,0,d,0,0);cx.clearRect(0,0,w,h);return cx;}
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+/* цикл отрисовки, который спит вне экрана */
+function loop(el,draw){
+  let run=false,raf=0;const t0=performance.now();
+  const f=t=>{draw((t-t0)/1000);if(run)raf=requestAnimationFrame(f);};
+  new IntersectionObserver(([e])=>{
+    if(REDUCED){if(e.isIntersecting)draw(3);return;}
+    if(e.isIntersecting&&!run){run=true;raf=requestAnimationFrame(f);}
+    if(!e.isIntersecting){run=false;cancelAnimationFrame(raf);}
+  },{rootMargin:'80px'}).observe(el);
+}
+
+/* ===== мини-движок 3D: полигоны, перспектива, сортировка по глубине ===== */
+const V={sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l];}};
+const LIGHT=V.norm([-.45,.8,-.5]);
+function rotY(p,a){const c=Math.cos(a),s=Math.sin(a);return[p[0]*c+p[2]*s,p[1],-p[0]*s+p[2]*c];}
+function rotX(p,a){const c=Math.cos(a),s=Math.sin(a);return[p[0],p[1]*c-p[2]*s,p[1]*s+p[2]*c];}
+function rotZ(p,a){const c=Math.cos(a),s=Math.sin(a);return[p[0]*c-p[1]*s,p[0]*s+p[1]*c,p[2]];}
+function Cam(yaw,pitch,dist){
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const c={f:1,ox:0,oy:0,dist};
+  c.raw=v=>{const x1=v[0]*cy-v[2]*sy,z1=v[0]*sy+v[2]*cy;const y2=v[1]*cp+z1*sp,z2=-v[1]*sp+z1*cp+dist;return[x1/z2,y2/z2,z2];};
+  c.p=v=>{const r=c.raw(v);return[c.ox+r[0]*c.f,c.oy-r[1]*c.f,r[2]];};
+  /* вписать габаритный параллелепипед в кадр */
+  c.fitBox=(b,W,H,pad)=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    for(const x of[b[0],b[3]])for(const y of[b[1],b[4]])for(const z of[b[2],b[5]]){const r=c.raw([x,y,z]);x0=Math.min(x0,r[0]);x1=Math.max(x1,r[0]);y0=Math.min(y0,r[1]);y1=Math.max(y1,r[1]);}
+    c.f=Math.min((W-2*pad)/(x1-x0),(H-2*pad)/(y1-y0));c.ox=W/2-(x0+x1)/2*c.f;c.oy=H/2+(y0+y1)/2*c.f;};
+  return c;
+}
+function render(cx,cam,items){
+  const out=[];
+  for(const it of items){
+    if(it.d){const P=cam.p(it.d);out.push({P,z:P[2]+(it.zb||0),it});continue;}
+    const P=it.p.map(cam.p);let z=0;for(const q of P)z+=q[2];z/=P.length;
+    let sh=1;if(!it.flat){const n=V.norm(V.cross(V.sub(it.p[1],it.p[0]),V.sub(it.p[2],it.p[0])));sh=.5+.5*Math.abs(V.dot(n,LIGHT));}
+    out.push({P,z:z+(it.zb||0),it,sh});
+  }
+  out.sort((a,b)=>b.z-a.z);
+  for(const o of out){const it=o.it;
+    if(it.d){const r=Math.max(.6,it.r*cam.f/o.P[2]);cx.globalAlpha=it.a??1;cx.fillStyle=it.col;cx.beginPath();cx.arc(o.P[0],o.P[1],r,0,6.2832);cx.fill();
+      if(it.glow){cx.globalAlpha=(it.a??1)*.25;cx.beginPath();cx.arc(o.P[0],o.P[1],r*2.4,0,6.2832);cx.fill();}cx.globalAlpha=1;continue;}
+    const P=o.P,c=it.c,sh=o.sh;cx.beginPath();cx.moveTo(P[0][0],P[0][1]);for(let i=1;i<P.length;i++)cx.lineTo(P[i][0],P[i][1]);cx.closePath();
+    cx.fillStyle='rgba('+(Math.min(255,c[0]*sh)|0)+','+(Math.min(255,c[1]*sh)|0)+','+(Math.min(255,c[2]*sh)|0)+','+(it.a??1)+')';cx.fill();
+    if(it.s){cx.strokeStyle=it.s;cx.lineWidth=it.lw||.7;cx.stroke();}
+  }
+}
+function box(x0,y0,z0,x1,y1,z1,o){const q=(a,b,c,d)=>Object.assign({p:[a,b,c,d]},o);
+  const A=[x0,y0,z0],B=[x1,y0,z0],C=[x1,y1,z0],D=[x0,y1,z0],E=[x0,y0,z1],F=[x1,y0,z1],G=[x1,y1,z1],H=[x0,y1,z1];
+  return[q(A,B,C,D),q(E,F,G,H),q(A,B,F,E),q(D,C,G,H),q(A,D,H,E),q(B,C,G,F)];}
+function label(cx,cam,pt,txt,col,align){const P=cam.p(pt);cx.font=(cx.canvas.clientWidth<600?'15px ':'14px ')+getComputedStyle(document.body).fontFamily;cx.textAlign=align||'left';cx.textBaseline='middle';
+  cx.lineWidth=4;cx.strokeStyle='rgba(8,21,33,.85)';cx.strokeText(txt,P[0],P[1]);cx.fillStyle=col;cx.fillText(txt,P[0],P[1]);}
+
+/* ===== общие механики страницы ===== */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('on');io.unobserve(e.target);}}),{threshold:.15});
+document.querySelectorAll('.reveal').forEach(el=>{if(REDUCED)el.classList.add('on');else io.observe(el);});
+const bgIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){document.body.style.backgroundColor=e.target.dataset.bg;if(e.target.dataset.fg)document.body.style.color=e.target.dataset.fg;}}),{rootMargin:'-45% 0px -45% 0px'});
+document.querySelectorAll('[data-bg]').forEach(s=>bgIO.observe(s));
+addEventListener('scroll',()=>{const h=document.documentElement;document.getElementById('progress').style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100).toFixed(2)+'%';},{passive:true});
+document.addEventListener('click',e=>{const t=e.target.closest('.term');
+  document.querySelectorAll('.term.open').forEach(x=>{if(x!==t){x.classList.remove('open');x.setAttribute('aria-expanded','false');}});
+  if(t){const o=t.classList.toggle('open');t.setAttribute('aria-expanded',o);}});
+addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.term.open').forEach(x=>{x.classList.remove('open');x.setAttribute('aria-expanded','false');});
+  if(e.key==='Enter'&&document.activeElement&&document.activeElement.classList.contains('term'))document.activeElement.click();});
+</script>
+<script>
+/* ===== HERO: огранённый ледяной кристалл, осколки, полигональное поле, снег ===== */
+(function(){
+  const cv=document.getElementById('heroCv');
+  function crystal(R,Hh,cols,rows,seed){const r=rng(seed),rings=[];
+    for(let i=0;i<=rows;i++){const t=i/rows,e=Math.abs(2*t-1),rr=R*Math.min(1,(1-e)/.32),y=(t-.5)*2*Hh,ring=[],seg=Math.PI/3;
+      for(let j=0;j<cols;j++){const a=j/cols*Math.PI*2;const hex=rr*Math.cos(seg/2)/Math.cos((((a%seg)+seg)%seg)-seg/2);
+        const edge=(i===0||i===rows);const jr=edge?0:(r()-.5)*.12*R,jy=edge?0:(r()-.5)*.05*Hh;
+        ring.push([Math.cos(a)*(hex+jr),y+jy,Math.sin(a)*(hex+jr)]);}
+      rings.push(ring);}
+    const tris=[];for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=rings[i][j],b=rings[i][(j+1)%cols],c=rings[i+1][(j+1)%cols],d=rings[i+1][j];
+      if(i>0)tris.push([a,b,c]);if(i<rows-1)tris.push([a,c,d]);}
+    return tris;}
+  const main=crystal(1,1.55,18,12,3);
+  const octa=s=>{const v=[[s,0,0],[-s,0,0],[0,s*1.7,0],[0,-s*1.7,0],[0,0,s],[0,0,-s]];const f=[[0,2,4],[4,2,1],[1,2,5],[5,2,0],[0,3,4],[4,3,1],[1,3,5],[5,3,0]];return f.map(t=>t.map(i=>v[i]));};
+  const r0=rng(9);const shards=Array.from({length:9},(_,i)=>({m:octa(.12+r0()*.16),R:2.1+r0()*1.4,a:i/9*6.283,y:(r0()-.5)*2.4,sp:.15+r0()*.2,rs:r0()*2}));
+  let W,H,field=[],snow=[];
+  function resize(){W=cv.clientWidth;H=cv.clientHeight;const r=rng(5),st=W<600?70:95,pts=[];
+    const cols=Math.ceil(W/st)+2,rows=Math.ceil(H/st)+2;
+    for(let j=0;j<rows;j++){const row=[];for(let i=0;i<cols;i++)row.push([(i-.5)*st+(r()-.5)*st*.7,(j-.5)*st+(r()-.5)*st*.7]);pts.push(row);}
+    field=[];for(let j=0;j<rows-1;j++)for(let i=0;i<cols-1;i++){const a=pts[j][i],b=pts[j][i+1],c=pts[j+1][i+1],d=pts[j+1][i];field.push([a,b,c],[a,c,d]);}
+    snow=Array.from({length:Math.min(110,Math.floor(W*H/12000))},()=>({x:r()*W,y:r()*H,v:.2+r()*.6,s:.6+r()*1.8,w:r()*6}));}
+  resize();addEventListener('resize',resize);
+  loop(cv,t=>{
+    const cx=fit(cv,W,H);
+    for(const tr of field){const mx=(tr[0][0]+tr[1][0]+tr[2][0])/3,my=(tr[0][1]+tr[1][1]+tr[2][1])/3;
+      const v=.5+.5*Math.sin(mx*.006+my*.004+t*.45)*Math.cos(my*.005-t*.25);const g=1-my/H*.5;
+      cx.fillStyle='rgb('+(9+v*14*g|0)+','+(20+v*30*g|0)+','+(33+v*46*g|0)+')';
+      cx.beginPath();cx.moveTo(tr[0][0],tr[0][1]);cx.lineTo(tr[1][0],tr[1][1]);cx.lineTo(tr[2][0],tr[2][1]);cx.closePath();cx.fill();
+      cx.strokeStyle='rgba(142,220,242,.05)';cx.lineWidth=1;cx.stroke();}
+    const m=Math.min(W,H);const cam=Cam(0,.18,7);cam.f=m*(W<600?1.55:1.7);cam.ox=W/2;cam.oy=H*.5;
+    const g=cx.createRadialGradient(W/2,H/2,0,W/2,H/2,m*.45);g.addColorStop(0,'rgba(142,220,242,.22)');g.addColorStop(1,'rgba(142,220,242,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+    const items=[],yaw=t*.22,tilt=.28+.06*Math.sin(t*.4);
+    for(const tr of main)items.push({p:tr.map(v=>rotZ(rotY(v,yaw),tilt)),c:[140,215,242],a:.22,s:'rgba(205,244,255,.42)',lw:.8});
+    for(const s of shards){const a=s.a+t*s.sp*.4,cxp=Math.cos(a)*s.R,czp=Math.sin(a)*s.R,y=s.y+.15*Math.sin(t*.8+s.rs);
+      for(const tr of s.m)items.push({p:tr.map(v=>{const q=rotX(rotY(v,t*s.sp*3+s.rs),t*.5+s.rs);return[q[0]+cxp,q[1]+y,q[2]+czp];}),c:[170,228,248],a:.55,s:'rgba(225,250,255,.6)',lw:.6});}
+    render(cx,cam,items);
+    cx.fillStyle='#E6F6FC';
+    for(const p of snow){p.y+=p.v;p.x+=Math.sin(t+p.w)*.3;if(p.y>H+4){p.y=-4;p.x=Math.random()*W;}
+      cx.globalAlpha=.35+.4*(p.s/2.4);cx.beginPath();cx.arc(p.x,p.y,p.s,0,6.283);cx.fill();}
+    cx.globalAlpha=1;
+  });
+})();
+
+/* ===== кубик льда: огранённая сетка + облако примесей, вращается пальцем ===== */
+function makeCube(id,clean){
+  const cv=document.getElementById(id);if(!cv)return;
+  const r=rng(clean?21:13),n=5,tris=[];
+  for(const[k,s]of[[0,1],[0,-1],[1,1],[1,-1],[2,1],[2,-1]]){const a=(k+1)%3,b=(k+2)%3,grid=[];
+    for(let i=0;i<=n;i++){grid.push([]);for(let j=0;j<=n;j++){const inner=i>0&&i<n&&j>0&&j<n;const p=[0,0,0];
+      p[k]=s*(1+(inner?(r()-.35)*.09:0));p[a]=-1+2*i/n+(inner?(r()-.5)*.08:0);p[b]=-1+2*j/n+(inner?(r()-.5)*.08:0);grid[i].push(p);}}
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++){tris.push([grid[i][j],grid[i+1][j],grid[i+1][j+1]],[grid[i][j],grid[i+1][j+1],grid[i][j+1]]);}}
+  const g=()=>(r()+r()+r()-1.5)/1.5;
+  const dots=[];
+  if(!clean){for(let i=0;i<170;i++)dots.push({p:[g()*.42,g()*.42,g()*.42],col:'#E8A84A',r:.03,a:.9,glow:1});
+    for(let i=0;i<40;i++)dots.push({p:[g()*.3,g()*.3,g()*.3],col:'#FFFFFF',r:.02,a:.55});}
+  else{for(let i=0;i<26;i++){const p=[(r()-.5)*1.7,(r()-.5)*1.7,(r()-.5)*1.7];dots.push({p,col:'#FFFFFF',r:.018,a:.7,glow:1,tw:r()*6});}}
+  let yaw=.6,vel=.004,drag=false,lx=0;
+  cv.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;});
+  addEventListener('pointerup',()=>drag=false);
+  cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lx;lx=e.clientX;yaw+=dx*.012;vel=dx*.0015;});
+  loop(cv,t=>{
+    const W=cv.clientWidth,H=cv.clientHeight,cx=fit(cv,W,H);
+    if(!drag){yaw+=vel;vel+=(.004-vel)*.02;}
+    const pitch=.42+.08*Math.sin(t*.5),tf=v=>rotX(rotY(v,yaw),pitch);
+    const cam=Cam(0,0,5.4);cam.f=W*1.05;cam.ox=W/2;cam.oy=H/2;
+    const items=[];
+    for(const tr of tris)items.push({p:tr.map(tf),c:clean?[165,228,248]:[150,215,240],a:clean?.2:.15,s:clean?'rgba(220,250,255,.55)':'rgba(205,240,255,.38)',lw:.8});
+    for(const d of dots){const jit=d.tw!==undefined?.6+.4*Math.sin(t*3+d.tw):1;
+      items.push({d:tf([d.p[0]+.01*Math.sin(t+d.p[1]*9),d.p[1],d.p[2]]),r:d.r,col:d.col,a:d.a*jit,glow:d.glow});}
+    render(cx,cam,items);
+  });
+}
+makeCube('cubeCv',false);makeCube('cube2Cv',true);
+
+/* ===== решётка: фронт льда отталкивает ионы ===== */
+(function(){
+  const cv=document.getElementById('latCv');let W,H,s,mol=[],ions=[],lastC=-1;
+  function init(){W=cv.clientWidth;H=cv.clientHeight;s=W<600?12:14;const r=rng(7);mol=[];ions=[];
+    const nm=Math.round(W*H/(W<600?3200:2300));for(let i=0;i<nm;i++)mol.push({x:W*.1+r()*W*.9,y:r()*H,a:r()*6.28,va:(r()-.5)*.12});
+    const ni=Math.round(W*H/8000);for(let i=0;i<ni;i++)ions.push({x:W*.12+r()*W*.88,y:r()*H,vx:0,vy:0,q:i%2});}
+  init();addEventListener('resize',init);
+  const font=()=>getComputedStyle(document.body).fontFamily;
+  loop(cv,t=>{
+    const cyc=13,c=Math.floor(t/cyc);if(c!==lastC){lastC=c;init();}
+    const k=REDUCED?.8:clamp01((t%cyc)/10.5),xf=W*(.05+.62*ease(k));
+    const cx=fit(cv,W,H);
+    const bg=cx.createLinearGradient(0,0,W,0);bg.addColorStop(0,'#10283B');bg.addColorStop(1,'#0E2132');cx.fillStyle=bg;cx.fillRect(0,0,W,H);
+    const jag=y=>s*.9*Math.sin(y*.045+t*1.6)+s*.5*Math.sin(y*.13-t*.9);
+    const hw=Math.sqrt(3)*s;
+    for(let row=-1;row*1.5*s<H+s*2;row++){const y=row*1.5*s,off=(row&1)?hw/2:0;
+      for(let col=-1;col*hw<xf+hw;col++){const x=col*hw+off;const edge=xf+jag(y)-x;if(edge<hw*.5)continue;
+        const h=((row*73856093)^(col*19349663))>>>0,v=(h%100)/100,fresh=clamp01(1-edge/(hw*4));
+        cx.beginPath();for(let q=0;q<6;q++){const a=Math.PI/6+q*Math.PI/3;cx.lineTo(x+Math.cos(a)*s*.96,y+Math.sin(a)*s*.96);}cx.closePath();
+        cx.fillStyle='rgba('+(130+v*40|0)+','+(205+v*30|0)+','+(235+v*20|0)+','+(.16+.14*v+.3*fresh).toFixed(2)+')';cx.fill();
+        cx.strokeStyle='rgba(205,244,255,'+(.35+.4*fresh).toFixed(2)+')';cx.lineWidth=1;cx.stroke();
+        cx.fillStyle='rgba(235,250,255,.55)';cx.beginPath();cx.arc(x,y,s*.16,0,6.283);cx.fill();}}
+    cx.save();cx.shadowColor='#8EDCF2';cx.shadowBlur=18;cx.strokeStyle='rgba(190,240,255,.9)';cx.lineWidth=2;cx.beginPath();
+    for(let y=0;y<=H;y+=6)cx.lineTo(xf+jag(y),y);cx.stroke();cx.restore();
+    for(const m of mol){if(m.x<xf+jag(m.y)+s*.5){m.x=xf+s+Math.random()*(W-xf-s);m.y=Math.random()*H;}
+      if(!REDUCED){m.x+=(Math.random()-.5)*1.1;m.y+=(Math.random()-.5)*1.1;m.a+=m.va;}
+      if(m.x>W)m.x=W-2;if(m.y<0||m.y>H)m.y=(m.y+H)%H;
+      const R=s*.26;cx.fillStyle='rgba(150,205,232,.75)';cx.beginPath();cx.arc(m.x,m.y,R,0,6.283);cx.fill();
+      cx.fillStyle='rgba(230,245,252,.85)';for(const d of[-.9,.9]){cx.beginPath();cx.arc(m.x+Math.cos(m.a+d)*R*1.2,m.y+Math.sin(m.a+d)*R*1.2,R*.55,0,6.283);cx.fill();}}
+    for(const n of ions){if(!REDUCED){n.vx+=(Math.random()-.5)*.5;n.vy+=(Math.random()-.5)*.5;n.vx*=.9;n.vy*=.9;n.x+=n.vx;n.y+=n.vy;}
+      const lim=xf+jag(n.y)+s*.75;if(n.x<lim){n.x=lim+Math.random()*2;n.vx=Math.abs(n.vx)+.25;}
+      if(n.x>W-6){n.x=W-6;n.vx=-Math.abs(n.vx);}if(n.y<6||n.y>H-6){n.vy*=-1;n.y=Math.min(H-6,Math.max(6,n.y));}
+      const R=s*.46;cx.save();cx.shadowColor='#E0A040';cx.shadowBlur=10;cx.fillStyle=n.q?'#E0A040':'#F2C36B';cx.beginPath();cx.arc(n.x,n.y,R,0,6.283);cx.fill();cx.restore();
+      cx.strokeStyle='#3A2508';cx.lineWidth=1.6;cx.beginPath();cx.moveTo(n.x-R*.45,n.y);cx.lineTo(n.x+R*.45,n.y);if(n.q){cx.moveTo(n.x,n.y-R*.45);cx.lineTo(n.x,n.y+R*.45);}cx.stroke();}
+    cx.font='15px '+font();cx.textBaseline='top';cx.lineWidth=4;cx.strokeStyle='rgba(10,24,36,.85)';
+    if(xf>60){cx.textAlign='left';cx.strokeText('лёд',14,12);cx.fillStyle='#CFF3FF';cx.fillText('лёд',14,12);}
+    cx.textAlign='right';cx.strokeText('вода с примесями',W-14,12);cx.fillStyle='#F2C36B';cx.fillText('вода с примесями',W-14,12);
+  });
+})();
+
+/* ===== виджет: толщина слоя и время промерзания ===== */
+(function(){
+  const cv=document.getElementById('slabCv'),sl=document.getElementById('thk'),out=document.getElementById('thkV'),txt=document.getElementById('slabOut');
+  let d=3,tStart=0,now=0;const fmt=x=>x.toLocaleString('ru-RU',{maximumFractionDigits:1});
+  function text(){out.textContent=fmt(d)+' см';const q=(d/3)**2;
+    txt.textContent=Math.abs(d-3)<.01?'Это толщина из патента. Принимаем её время промерзания за единицу.':
+      d<3?'Слой '+fmt(d)+' см промёрзнет примерно в '+fmt(1/q)+' раза быстрее, чем слой 3 см.':
+      'Слой '+fmt(d)+' см будет промерзать примерно в '+fmt(q)+' раза дольше, чем слой 3 см.';}
+  function draw(time){now=time;
+    const W=cv.clientWidth,H=cv.clientHeight,cx=fit(cv,W,H),mob=W<560,ff=getComputedStyle(document.body).fontFamily;
+    const x0=mob?30:64,maxw=W-x0-(mob?34:44),px=maxw/10,top=34,hh=mob?150:170,thick=d*px;
+    cx.font='14px '+ff;cx.textBaseline='middle';
+    cx.fillStyle='#9DB3C2';cx.textAlign='left';cx.fillText('холодная стенка',x0-14,top-18);
+    for(let i=0;i<7;i++){cx.fillStyle=i%2?'#5FC4E6':'#8EDCF2';cx.fillRect(x0-16,top+i*hh/7+1,12,hh/7-2);}
+    cx.strokeStyle='rgba(142,220,242,.35)';cx.lineWidth=1;
+    for(let c=0;c<=10;c++){const x=x0+c*px;cx.beginPath();cx.moveTo(x,top+hh+4);cx.lineTo(x,top+hh+(c%5?9:14));cx.stroke();}
+    cx.fillStyle='#9DB3C2';cx.textAlign='center';for(const c of[0,5,10])cx.fillText(c+' см',x0+c*px,top+hh+26);
+    cx.fillStyle='rgba(70,150,200,.22)';cx.fillRect(x0,top,thick,hh);cx.strokeStyle='rgba(142,220,242,.6)';cx.strokeRect(x0,top,thick,hh);
+    cx.fillStyle='rgba(224,160,64,.18)';cx.fillRect(x0+2.5*px,top,.5*px,hh);
+    const T=1.6*(d/3)**2,ph=REDUCED?T:(time-tStart)%(T+1.1),k=Math.min(1,ph/T),front=thick*Math.sqrt(k);
+    if(front>2){const cols=Math.max(1,Math.ceil(front/16)),rows=7,r=rng(4),P=[];
+      for(let i=0;i<=cols;i++){P.push([]);for(let j=0;j<=rows;j++){const inner=i>0&&i<cols&&j>0&&j<rows;
+        let x=x0+front*i/cols+(inner?(r()-.5)*7:0);if(i===cols&&j>0&&j<rows)x+=Math.min(5,front*.2)*Math.sin(j*1.9+time*3);
+        P[i].push([x,top+hh*j/rows+(inner?(r()-.5)*7:0)]);}}
+      for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){for(const tri of[[P[i][j],P[i+1][j],P[i+1][j+1]],[P[i][j],P[i+1][j+1],P[i][j+1]]]){
+        const v=r();cx.fillStyle='rgba('+(175+v*50|0)+','+(228+v*20|0)+',250,'+(.45+v*.3).toFixed(2)+')';
+        cx.beginPath();cx.moveTo(tri[0][0],tri[0][1]);cx.lineTo(tri[1][0],tri[1][1]);cx.lineTo(tri[2][0],tri[2][1]);cx.closePath();cx.fill();
+        cx.strokeStyle='rgba(230,250,255,.5)';cx.lineWidth=.7;cx.stroke();}}}
+    const by=top+hh+50,bh=mob?16:18,lw=mob?92:120,bmax=W-x0-lw-(mob?60:90),qmax=(10/3)**2,q=(d/3)**2;
+    const bar=(y,val,col,lab)=>{cx.textAlign='left';cx.fillStyle='#9DB3C2';cx.fillText(lab,x0-16,y+bh/2);
+      const w=Math.max(3,bmax*val/qmax);cx.fillStyle=col;cx.fillRect(x0-16+lw,y,w,bh);
+      cx.fillStyle='#E6F1F6';cx.fillText('×'+fmt(val),x0-16+lw+w+8,y+bh/2);};
+    bar(by,1,'#8EDCF2','слой 3 см');bar(by+bh+14,q,q>1.01?'#E0A040':'#8EDCF2','слой '+fmt(d)+' см');
+    cx.textAlign='left';cx.fillStyle='#9DB3C2';cx.fillText('время промерзания',x0-16,by+2*bh+40);
+  }
+  sl.addEventListener('input',()=>{d=+sl.value;tStart=now;text();draw(now);});
+  text();loop(cv,draw);
+})();
+</script>
+<script>
+/* ===== КУЛЬМИНАЦИЯ: бак в разрезе, прокрутка = время цикла ===== */
+(function(){
+  const pin=document.getElementById('pin'),cv=document.getElementById('tankCv');
+  const $=id=>document.getElementById(id);
+  const PH=[
+    {t:'Наполнение',m:0,v:'14, 17, 18',n:'¾ объёма',b:'Пульт открывает клапаны 14, 17 и 18 и включает насос 15. Вода из водопровода проходит механический фильтр и ультрафиолетовую обработку и заполняет бак примерно на ¾. За уровнем следят датчики 12 и 13.'},
+    {t:'Изоляция',m:0,v:'закрыты',n:'объём замкнут',b:'Клапаны 17 и 18 закрываются, бак отрезан от водопровода. Янтарные точки изображают растворённые соли и примеси: механический фильтр их не задерживает.'},
+    {t:'Охлаждение',m:-1,v:'закрыты',n:'вода у стенки 0 °C',b:'Плата 39 включает охлаждающие термоэлементы 22 снаружи на стенке 4. Стенка остывает, и вода рядом с ней доходит до 0 °C.'},
+    {t:'Заморозка',m:-1,v:'закрыты',n:'2,5–3 см · −4…−5 °C',b:'На стенке 4 появляется тонкая корка льда и растёт к стенке 5. Примеси отступают перед фронтом и копятся в рассоле у стенки 5. Слой доходит до 2,5–3 см, затем лёд охлаждается до −4…−5 °C.'},
+    {t:'Слив рассола',m:0,v:'30, 31',n:'несколько минут',b:'Плата 39 выключает охлаждение и открывает клапаны 30 и 31. Рассол за несколько минут стекает в сборный бак 28, а лёд остаётся на стенке.'},
+    {t:'Оттаивание',m:1,v:'закрыты',n:'6–15 °C · 0,5–1 ч',b:'Термоэлементы 23 переходят в режим нагрева и прогревают стенку до 6–15 °C. Лёд тает за 0,5–1 час, на дне собирается чистая вода.'},
+    {t:'Перелив',m:0,v:'8, 9',n:'3–4 °C в баке 7',b:'Плата 39 открывает клапаны 8 и 9, и талая вода стекает в термостатический бак 7. Там она хранится при 3–4 °C до раздачи.'}];
+  const EDGE=[0,.11,.19,.3,.56,.68,.86,1];
+  const G=.9,X=1.1,HT=1.4,L0=1.05,T0=.72*G,NX=16,NY=9;
+  const r=rng(11),parts=[];for(let i=0;i<95;i++)parts.push({x:-X+.07+r()*(2*X-.14),y:.03+r()*(L0-.07),u:r(),w:r()*6.28,dl:r()});
+  const nz=[];for(let i=0;i<=NX;i++){nz.push([]);for(let j=0;j<=NY;j++)nz[i].push(r());}
+  let lastPh=-1;
+  const prog=()=>{const b=pin.getBoundingClientRect();return clamp01(-b.top/(b.height-innerHeight));};
+  const col=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
+  function along(pts,t){const n=pts.length-1,f=clamp01(t)*n,i=Math.min(n-1,Math.floor(f)),k=f-i;return[lerp(pts[i][0],pts[i+1][0],k),lerp(pts[i][1],pts[i+1][1],k),lerp(pts[i][2],pts[i+1][2],k)];}
+  const bar=$('phBar');
+  PH.forEach((P,i)=>{const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=i+1;b.setAttribute('aria-label','Фаза '+(i+1)+': '+P.t);
+    b.addEventListener('click',()=>{const top=pin.getBoundingClientRect().top+scrollY;scrollTo({top:top+(EDGE[i]+(EDGE[i+1]-EDGE[i])*.35)*(pin.offsetHeight-innerHeight),behavior:REDUCED?'auto':'smooth'});});
+    bar.appendChild(b);});
+  const bars=[...bar.children];
+  function ui(ph){if(ph===lastPh)return;lastPh=ph;const P=PH[ph];
+    $('phK').textContent='Фаза '+(ph+1)+' из 7';$('phT').textContent=P.t;$('phB').textContent=P.b;
+    const ht=$('hudT');ht.className='v'+(P.m<0?' cold':P.m>0?' hot':'');ht.textContent=P.m<0?'охлаждение':P.m>0?'нагрев':'выкл';
+    $('hudV').textContent=P.v;$('hudN').textContent=P.n;
+    bars.forEach((b,i)=>{b.classList.toggle('on',i===ph);b.setAttribute('aria-pressed',i===ph);});}
+  function draw(p,time){
+    const W=cv.clientWidth,H=cv.clientHeight,cx=fit(cv,W,H),mob=W<600;
+    let ph=0;while(ph<6&&p>=EDGE[ph+1])ph++;const k=clamp01((p-EDGE[ph])/(EDGE[ph+1]-EDGE[ph]));ui(ph);
+    let level=0,t=0,hIce=L0,clean=0,t7=0,t28=0,conc=0,drain=0,tv=0;
+    if(ph===0)level=L0*ease(k);else if(ph<=3)level=L0;
+    if(ph===1)conc=0;
+    if(ph===2)tv=-clamp01(k*2.5);
+    if(ph===3){tv=-1;t=T0*Math.sqrt(k);conc=k;}
+    if(ph===4){tv=-(1-clamp01(k*3));t=T0;conc=1;drain=ease(clamp01(k*1.15));level=L0*(1-drain);t28=.46*drain;}
+    if(ph>=5)t28=.46;
+    if(ph===5){tv=clamp01(k*3);const kk=ease(k);t=T0*(1-kk);hIce=L0*(1-.3*kk);clean=(T0*L0-t*hIce)/G;}
+    if(ph===6){tv=1-clamp01(k*3);clean=T0*L0/G*(1-ease(k));t7=.5*ease(k);}
+    const zf=G-t;
+    const cam=Cam(lerp(1.12,.88,p)+.03*Math.sin(time*.3),.3,7.5);
+    cam.fitBox([-X,-1.15,-1.7,X,HT+.45,G+1.7],W,H,mob?2:14);
+    const it=[];
+    const glass={c:[150,200,222],a:.07,s:'rgba(190,232,248,.4)',lw:1};
+    /* корпус бака */
+    it.push({p:[[-X,0,0],[X,0,0],[X,0,G],[-X,0,G]],...glass,a:.16});
+    it.push({p:[[-X,0,0],[-X,HT,0],[-X,HT,G],[-X,0,G]],...glass});
+    it.push({p:[[X,0,0],[X,HT,0],[X,HT,G],[X,0,G]],...glass});
+    it.push({p:[[-X,0,0],[X,0,0],[X,HT,0],[-X,HT,0]],...glass,a:.05,zb:-.5});
+    it.push(...box(-X-.05,-.05,G,X+.05,HT+.02,G+.08,{c:[62,80,94],s:'rgba(0,0,0,.3)',zb:.6}));
+    /* стенка 4: плитки меняют цвет с температурой */
+    const off=[78,98,114],cold=[95,205,240],hot=[255,112,78];
+    for(let i=0;i<8;i++)for(let j=0;j<6;j++){const x0=-X+2*X*i/8,x1=-X+2*X*(i+1)/8,y0=HT*j/6,y1=HT*(j+1)/6;
+      const pulse=.85+.15*Math.sin(time*2.2+i*.7+j*1.3);const c=tv<0?col(off,cold,-tv*pulse):col(off,hot,tv*pulse);
+      it.push({p:[[x0,y0,G-.001],[x1,y0,G-.001],[x1,y1,G-.001],[x0,y1,G-.001]],c,a:1,s:'rgba(10,20,30,.45)',lw:1,flat:1,zb:.25});}
+    /* лёд: огранённый фронт */
+    if(t>.004){const F=[];for(let i=0;i<=NX;i++){F.push([]);for(let j=0;j<=NY;j++){const inner=j<NY&&i>0&&i<NX;
+        F[i].push([-X+2*X*i/NX,hIce*j/NY,G-t*(1-.22*nz[i][j]*(inner?1:.4))]);}}
+      const ic=tv<0?[195,238,252]:[175,225,245],ia=.6;
+      for(let i=0;i<NX;i++)for(let j=0;j<NY;j++){it.push({p:[F[i][j],F[i+1][j],F[i+1][j+1]],c:ic,a:ia,s:'rgba(230,250,255,.55)'},{p:[F[i][j],F[i+1][j+1],F[i][j+1]],c:ic,a:ia,s:'rgba(230,250,255,.55)'});}
+      for(let i=0;i<NX;i++)it.push({p:[[-X+2*X*i/NX,hIce,G],[-X+2*X*(i+1)/NX,hIce,G],F[i+1][NY],F[i][NY]],c:[225,248,255],a:.75,s:'rgba(240,252,255,.6)'});
+      for(const e of[0,NX]){const poly=[[-X+2*X*e/NX,0,G],[-X+2*X*e/NX,hIce,G]];for(let j=NY;j>=0;j--)poly.push(F[e][j]);it.push({p:poly,c:[215,245,255],a:e?.5:.82,s:'rgba(240,252,255,.75)',lw:1.2,zb:e?0:-.3});}}
+    /* вода с примесями / рассол */
+    if(level>.004){const c=col([60,150,205],[205,148,58],conc*.85);
+      it.push(...box(-X+.004,.004,.004,X-.004,level,zf-.006,{c,a:.16+.14*conc,s:'rgba(150,210,235,.18)'}));}
+    if(clean>.004)it.push(...box(-X+.004,.004,.004,X-.004,Math.min(clean,HT-.02),zf-.006,{c:[90,200,242],a:.3,s:'rgba(180,235,255,.3)'}));
+    /* примеси */
+    if(ph<=4)for(const q of parts){const yy=q.y/L0*level;if(ph===0&&q.y>level)continue;
+      let P=[q.x+.02*Math.sin(time*1.3+q.w),Math.max(.02,yy+.012*Math.cos(time*1.7+q.w)),.03+q.u*(zf-.07)];
+      if(ph===4){const e=clamp01((drain-.45-q.dl*.3)/.25);if(e>=1)continue;
+        if(e>0)P=along([P,[0,.02,.12],[0,-.2,.12],[0,-.2,-1.3],[0,-.45,-1.3]],e);}
+      it.push({d:P,r:.024,col:'#EFAE4C',a:.95,glow:1,zb:-.2});}
+    /* подача воды сверху */
+    const inY=HT+.3,iz=G/2;
+    it.push(...box(-.64,inY-.04,iz-.04,-.56,inY+.04,G+1.5,{c:[120,138,150],s:'rgba(0,0,0,.25)'}));
+    it.push(...box(-.64,HT+.06,iz-.04,-.56,inY+.04,iz+.04,{c:[120,138,150],s:'rgba(0,0,0,.25)'}));
+    it.push(...box(-.68,inY-.08,G+.95,-.52,inY+.08,G+1.07,{c:ph===0?[70,200,240]:[95,110,122],s:'rgba(0,0,0,.3)'}));
+    if(ph===0&&k<.97){it.push(...box(-.62,level,iz-.02,-.58,HT+.06,iz+.02,{c:[120,210,245],a:.55}));
+      for(let i=0;i<6;i++){const f=((time*1.4+i/6)%1);it.push({d:[-.6,lerp(HT+.05,level,f),iz],r:.022,col:'#BDEFFF',a:.9});}}
+    /* сливы: рассол к стенке 5 и в бак 28, чистая вода к стенке 4 и в бак 7 */
+    const pipe=(sz,dir,on,oc)=>{const cc=on?oc:[105,120,132],ez=sz+dir*1.42;
+      it.push(...box(-.04,-.24,sz-.04,.04,0,sz+.04,{c:cc,s:'rgba(0,0,0,.25)'}));
+      it.push(...box(-.04,-.24,Math.min(sz,ez),.04,-.16,Math.max(sz,ez),{c:cc,s:'rgba(0,0,0,.25)'}));
+      it.push(...box(-.04,-.42,ez-.04,.04,-.2,ez+.04,{c:cc,s:'rgba(0,0,0,.25)'}));
+      it.push(...box(-.08,-.13,sz-.07,.08,-.05,sz+.07,{c:on?oc:[90,102,112],s:'rgba(0,0,0,.35)'}));};
+    pipe(.12,-1,ph===4,[230,165,70]);pipe(G-.12,1,ph===6,[70,200,240]);
+    if(ph===6)for(let i=0;i<8;i++){const f=(time*.9+i/8)%1;it.push({d:along([[0,0,G-.12],[0,-.2,G-.12],[0,-.2,G+1.3],[0,-.45,G+1.3],[0,-1.05+t7,G+1.3]],f),r:.024,col:'#BDEFFF',a:.95,glow:1});}
+    /* баки 7 и 28 */
+    const tankB=(zc,lv,c)=>{it.push(...box(-.5,-1.1,zc-.38,.5,-.42,zc+.38,{c:[150,200,222],a:.07,s:'rgba(190,232,248,.45)',lw:1}));
+      if(lv>.004)it.push(...box(-.49,-1.09,zc-.37,.49,-1.09+lv,zc+.37,{c,a:.45,s:'rgba(255,255,255,.15)'}));};
+    tankB(G+1.3,t7,[90,200,242]);tankB(-1.3,t28,[214,150,60]);
+    render(cx,cam,it);
+    /* подписи */
+    const lc='#CFE3EC';
+    label(cx,cam,[X,HT+.14,G+.1],'стенка 4',tv<-.1?'#8EDCF2':tv>.1?'#FF9C84':lc,'right');
+    label(cx,cam,[X,HT+.14,-.1],'стенка 5',lc,'left');
+    if(t>.06)label(cx,cam,[-X,hIce*.5,G-t*.5],'лёд','#FFFFFF','center');
+    if(conc>.35&&level>.25)label(cx,cam,[-X,level+.1,zf*.5],'рассол','#F2C36B','center');
+    label(cx,cam,[-.6,inY+.2,G+1.0],mob?'17':'клапан 17',ph===0?'#8EDCF2':lc,'center');
+    label(cx,cam,[-.5,-1.24,-1.3],mob?'бак 28':'бак 28, концентрат',ph===4?'#F2C36B':lc,'center');
+    label(cx,cam,[-.5,-1.24,G+1.3],mob?'бак 7':'бак 7, 3–4 °C',ph===6?'#8EDCF2':lc,'center');
+    label(cx,cam,[0,-.34,-.6],'30, 31',ph===4?'#F2C36B':lc,'center');
+    label(cx,cam,[0,-.62,G+.6],'8, 9',ph===6?'#8EDCF2':lc,'center');
+  }
+  let lp=-1;
+  loop(cv,time=>{const p=REDUCED?prog():prog();draw(p,time);lp=p;});
+  ui(0);
+})();
+
+/* ===== термоэлемент ===== */
+(function(){
+  const cv=document.getElementById('peltCv'),btn=document.getElementById('pBtn'),cap=document.getElementById('pCap');
+  let dir=1,shown=1,user=false,last=0;
+  const pel=[];for(let i=0;i<6;i++)for(let j=0;j<3;j++)pel.push({x:-.85+i*.34,z:-.38+j*.38,n:(i+j)%2});
+  const r=rng(3),heat=Array.from({length:70},()=>({c:Math.floor(r()*pel.length),s:r(),v:.25+r()*.25,j:[(r()-.5)*.1,(r()-.5)*.1]}));
+  function setCap(){cap.textContent=dir>0?'Сторона у стенки бака холодная: идёт заморозка.':'Ток развёрнут, сторона у стенки бака греется: идёт оттаивание.';
+    btn.classList.toggle('hot',dir<0);}
+  btn.addEventListener('click',()=>{user=true;dir*=-1;setCap();});setCap();
+  loop(cv,t=>{
+    if(!user&&!REDUCED&&t-last>4.5){last=t;dir*=-1;setCap();}
+    shown+=(dir-shown)*(REDUCED?1:.06);
+    const W=cv.clientWidth,H=cv.clientHeight,cx=fit(cv,W,H);
+    const neu=[150,160,170],cold=[110,210,242],hot=[255,118,84];
+    const top=shown>0?col3(neu,cold,shown):col3(neu,hot,-shown),bot=shown>0?col3(neu,hot,shown):col3(neu,cold,-shown);
+    function col3(a,b,k){return[lerp(a[0],b[0],k),lerp(a[1],b[1],k),lerp(a[2],b[2],k)];}
+    const cam=Cam(.55+.3*Math.sin(t*.35),.34,6);cam.fitBox([-1.15,-.62,-.7,1.15,.9,.7],W,H,W*.07);
+    const it=[];
+    it.push(...box(-1.1,.58,-.62,1.1,.69,.62,{c:top,a:.88,s:'rgba(255,255,255,.4)',zb:-3}));
+    it.push(...box(-1.1,-.47,-.62,1.1,-.36,.62,{c:bot,s:'rgba(255,255,255,.3)'}));
+    for(const p of pel)it.push(...box(p.x-.08,-.31,p.z-.08,p.x+.08,.31,p.z+.08,{c:p.n?[92,112,140]:[140,146,156],s:'rgba(0,0,0,.35)'}));
+    for(let i=0;i<5;i++)for(let j=0;j<3;j++){const a=pel[i*3+j],b=pel[(i+1)*3+j],y=i%2?[-.36,-.31]:[.31,.36];
+      it.push(...box(a.x-.09,y[0],a.z-.09,b.x+.09,y[1],a.z+.09,{c:[205,128,72],s:'rgba(0,0,0,.3)'}));}
+    for(const h of heat){if(!REDUCED)h.s=(h.s+h.v*.012)%1;const p=pel[h.c],from=shown>0?.4:-.4,y=lerp(from,-from,h.s);
+      const k=h.s,c=col3([140,225,250],[255,140,100],k);
+      it.push({d:[p.x+h.j[0],y,p.z+h.j[1]+.13],r:.035,col:'rgb('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+')',a:.9*Math.sin(Math.PI*k),glow:1});}
+    render(cx,cam,it);
+    label(cx,cam,[0,.84,-.62],'сторона у стенки бака',shown>0?'#8EDCF2':'#FF9C84','center');
+    label(cx,cam,[0,-.58,-.66],'внешняя сторона',shown>0?'#FF9C84':'#8EDCF2','center');
+  });
+})();
+
+/* ===== схема всей установки ===== */
+(function(){
+  const svg=document.getElementById('sys'),els=[...svg.querySelectorAll('[data-on]')],tiles=[...svg.querySelectorAll('[data-tiles] .tile')];
+  function set(s){els.forEach(e=>e.classList.toggle('on',e.dataset.on.split(' ').includes(String(s))));
+    tiles.forEach(x=>{x.classList.toggle('cold',s===1);x.classList.toggle('hot',s===3);});}
+  const steps=[...document.querySelectorAll('.step')];
+  const sIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){steps.forEach(x=>x.classList.remove('active'));e.target.classList.add('active');set(+e.target.dataset.state);}}),{rootMargin:'-42% 0px -42% 0px'});
+  steps.forEach(s=>sIO.observe(s));set(0);steps[0].classList.add('active');
+})();
+</script>
+<script>
+/* ===== цилиндры для 3D-сцен ===== */
+function shell(r,y0,y1,a0,a1,n,o){const out=[];for(let i=0;i<n;i++){const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n;
+  out.push(Object.assign({p:[[r*Math.cos(a),y0,r*Math.sin(a)],[r*Math.cos(b),y0,r*Math.sin(b)],[r*Math.cos(b),y1,r*Math.sin(b)],[r*Math.cos(a),y1,r*Math.sin(a)]]},o));}return out;}
+function ann(r0,r1,y,a0,a1,n,o){const out=[];for(let i=0;i<n;i++){const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n;
+  out.push(Object.assign({p:[[r0*Math.cos(a),y,r0*Math.sin(a)],[r1*Math.cos(a),y,r1*Math.sin(a)],[r1*Math.cos(b),y,r1*Math.sin(b)],[r0*Math.cos(b),y,r0*Math.sin(b)]]},o));}return out;}
+function cut(r0,r1,y0,y1,a,o){const c=Math.cos(a),s=Math.sin(a);return Object.assign({p:[[r0*c,y0,r0*s],[r1*c,y0,r1*s],[r1*c,y1,r1*s],[r0*c,y1,r0*s]]},o);}
+function off(items,dx,dy,dz){for(const it of items){if(it.p)it.p=it.p.map(v=>[v[0]+dx,v[1]+dy,v[2]+dz]);if(it.d)it.d=[it.d[0]+dx,it.d[1]+dy,it.d[2]+dz];}return items;}
+const GLASS={c:[150,200,222],a:.07,s:'rgba(190,232,248,.35)',lw:1};
+const ICE={c:[195,238,252],a:.62,s:'rgba(230,250,255,.55)'};
+
+/* ===== навигация: подсветка текущей части ===== */
+(function(){const links=[...document.querySelectorAll('.nav a')];
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){links.forEach(l=>l.classList.toggle('on',l.getAttribute('href')==='#'+e.target.id));}}),{rootMargin:'-40% 0px -55% 0px'});
+  ['inv','a8','pr','cmp'].forEach(id=>{const el=document.getElementById(id);if(el)io.observe(el);});})();
+
+/* ===== финансы ОВК: строки с полосами ===== */
+(function(){const F=[[2014,245.6,-1.8],[2015,703.3,16.1],[2016,590.0,-37.1],[2017,577.4,2.4],[2018,737.3,-2.8],[2019,704.6,37.3],[2020,839.1,78.7],[2021,1023.2,.4],[2022,1059.8,49.8],[2023,1036.1,30.5],[2024,1290.3,8.2],[2025,1154.1,-18.6]];
+  const f=x=>x.toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});const mx=1290.3;
+  let h='<div class="row hd" role="row"><span>Год</span><span>Выручка</span><span style="text-align:right">Прибыль</span></div>';
+  for(const[y,r,p]of F)h+='<div class="row'+(y>=2016&&y<=2018?' act':'')+'" role="row"><b>'+y+'</b><div style="position:relative;margin-right:76px"><div class="bar" style="width:'+(r/mx*100).toFixed(1)+'%"><span class="rv">'+f(r)+'</span></div></div><span class="pf '+(p<0?'neg':'pos')+'">'+(p>0?'+':p<0?'−':'')+f(Math.abs(p))+'</span></div>';
+  h+='<p class="caption" style="margin:10px 6px 4px">Синим отмечены 2016–2018 годы, когда «Талую» активно продвигали. Значения выручки видны на широком экране, на телефоне длина полосы соответствует сумме.</p>';
+  document.getElementById('fin').innerHTML=h;})();
+
+/* ===== идея первая: куда уходит тепло ===== */
+(function(){
+  const cv=document.getElementById('heatCv');if(!cv)return;const cap=document.getElementById('heatCap'),bA=document.getElementById('hA8'),bP=document.getElementById('hPR');
+  let mode='pr',half=-1;
+  function setMode(m){mode=m;bA.classList.toggle('on',m==='a8');bP.classList.toggle('on',m==='pr');bA.setAttribute('aria-pressed',m==='a8');bP.setAttribute('aria-pressed',m==='pr');half=-1;}
+  bA.onclick=()=>setMode('a8');bP.onclick=()=>setMode('pr');setMode('pr');
+  const r=rng(31),parts=Array.from({length:46},(_,i)=>({o:r(),j:[(r()-.5)*.3,(r()-.5)*.3]}));
+  function along(pts,t){const n=pts.length-1,f=clamp01(t)*n,i=Math.min(n-1,Math.floor(f)),k=f-i;return[lerp(pts[i][0],pts[i+1][0],k),lerp(pts[i][1],pts[i+1][1],k),lerp(pts[i][2],pts[i+1][2],k)];}
+  loop(cv,t=>{
+    const W=cv.clientWidth,H=cv.clientHeight,cx=fit(cv,W,H),mob=W<600,T=9,ph=(t%(2*T))/T,h=ph<1?0:1,k=ph%1;
+    const cam=Cam(.22+.06*Math.sin(t*.25),.32,8);cam.fitBox([-2.05,-.8,-.75,2.05,2.5,.75],W,H,mob?4:16);
+    const it=[];const X=1.3;
+    if(mode==='pr'){
+      const freeze=h===0?-1:1; /* -1: левая морозит */
+      for(const sgn of[-1,1]){const isF=(sgn===freeze),th=isF?.32*Math.sqrt(k):.32*(1-ease(k));const R0=.72;
+        const u=[];u.push(...shell(R0,0,1.6,0,6.283,22,GLASS));u.push(...ann(0,R0,0,0,6.283,22,{...GLASS,a:.12}));
+        if(th>.01){u.push(...shell(R0-th,.02,1.25,0,6.283,22,ICE));u.push(...ann(R0-th,R0,1.25,0,6.283,22,{...ICE,a:.75}));}
+        u.push(...shell(R0+.02,.15,1.45,0,6.283,22,{c:isF?[95,205,240]:[255,120,85],a:.18,s:'rgba(255,255,255,.08)'}));
+        it.push(...off(u,sgn*X,0,0));
+      }
+      it.push(...box(-X,1.86,-.05,X,1.96,.05,{c:[120,138,150],s:'rgba(0,0,0,.25)'}));
+      for(const sgn of[-1,1])it.push(...box(sgn*X-.05,1.6,-.05,sgn*X+.05,1.96,.05,{c:[120,138,150],s:'rgba(0,0,0,.25)'}));
+      it.push(...box(-X,-.32,-.05,X,-.22,.05,{c:[110,126,138],s:'rgba(0,0,0,.25)'}));
+      for(const sgn of[-1,1])it.push(...box(sgn*X-.05,-.32,-.05,sgn*X+.05,0,.05,{c:[110,126,138],s:'rgba(0,0,0,.25)'}));
+      it.push(...box(-.32,1.7,-.3,.32,2.2,.3,{c:[86,104,120],s:'rgba(0,0,0,.35)'}));
+      for(const q of parts){const s=(q.o+t*.18)%1,fx=freeze*X,mx=-freeze*X;
+        const P=along([[fx+q.j[0],.7+q.j[1],q.j[1]*.5],[fx,1.91,0],[0,1.95,0],[mx,1.91,0],[mx+q.j[0],.6+q.j[1],q.j[1]*.5]],s);
+        it.push({d:P,r:.04,col:s<.45?'#FFB070':'#FF7A55',a:.95*Math.sin(Math.PI*s),glow:1});}
+      render(cx,cam,it);
+      const big=mob?'15px ':'17px ';
+      const L=(p,txt,c)=>{const P=cam.p(p);cx.font='600 '+big+getComputedStyle(document.body).fontFamily;cx.textAlign='center';cx.textBaseline='middle';cx.lineWidth=4;cx.strokeStyle='rgba(8,21,33,.85)';cx.strokeText(txt,P[0],P[1]);cx.fillStyle=c;cx.fillText(txt,P[0],P[1]);};
+      L([freeze*X,-.62,0],'заморозка','#8EDCF2');L([-freeze*X,-.62,0],'таяние','#FF9C84');L([0,2.42,0],'компрессор','#CFE3EC');
+      if(h!==half){half=h;cap.textContent='Слева '+(freeze<0?'замерзает':'тает')+' вода, справа '+(freeze<0?'тает':'замерзает')+' лёд. Тепло заморозки идёт по контуру через компрессор в соседнюю камеру. Каждые несколько секунд камеры меняются ролями.';}
+    }else{
+      const isF=h===0,th=isF?.3*Math.sqrt(k):.3*(1-ease(k));
+      for(const sgn of[-1,1]){const u=[];const x0=-.6,x1=.6,d=.42;
+        u.push(...box(x0,0,-d/2,x1,1.6,d/2,GLASS));
+        u.push(...box(x0-.02,0,d/2,x1+.02,1.6,d/2+.05,{c:isF?[95,205,240]:[255,120,85],a:.9,s:'rgba(0,0,0,.3)'}));
+        if(th>.01)u.push(...box(x0+.01,.01,d/2-th,x1-.01,1.25,d/2-.002,ICE));
+        it.push(...off(u,sgn*X,0,0));}
+      for(const q of parts){const s=(q.o+t*.22)%1;let P,c;
+        if(isF){const sx=(q.o<.5?-1:1)*X;P=[sx+q.j[0]*1.5,lerp(1.3,2.5,s),.25+q.j[1]];c='#FFB070';}
+        else{const sx=(q.o<.5?-1:1)*X;P=[sx+q.j[0]*1.5,lerp(-.85,.6,s),.25+q.j[1]];c='#FFE27A';}
+        it.push({d:P,r:.04,col:c,a:.95*Math.sin(Math.PI*s),glow:1});}
+      render(cx,cam,it);
+      const big=mob?'15px ':'17px ';
+      const L=(p,txt,c)=>{const P=cam.p(p);cx.font='600 '+big+getComputedStyle(document.body).fontFamily;cx.textAlign='center';cx.textBaseline='middle';cx.lineWidth=4;cx.strokeStyle='rgba(8,21,33,.85)';cx.strokeText(txt,P[0],P[1]);cx.fillStyle=c;cx.fillText(txt,P[0],P[1]);};
+      L([0,2.42,0],isF?'тепло уходит в воздух':'',  '#FFB070');
+      L([0,-.62,0],isF?'оба бака морозят':'оба бака тают, тепло из сети',isF?'#8EDCF2':'#FFE27A');
+      if(h!==half){half=h;cap.textContent=isF?'Оба бака замораживают воду одновременно. Термоэлементы забирают тепло у воды и сбрасывают его в воздух.':'Теперь оба бака растапливают лёд. Тепло для этого берётся заново, из электросети.';}
+    }
+  });
+})();
+
+/* ===== идея вторая: каскад из двух камер ===== */
+(function(){
+  const cv=document.getElementById('cascCv');if(!cv)return;const cap=document.getElementById('cascCap');
+  const r=rng(41),N=60,dots=Array.from({length:N},(_,i)=>({a:r()*6.283,rr:Math.sqrt(r()),y:r(),i,dl:r()}));
+  const S=[[0,2],[2,4.6],[4.6,5.8],[5.8,7.8],[7.8,10.4],[10.4,11.6],[11.6,14]];
+  const C=['Ступень 1. Вода заполняет верхнюю камеру.','Ступень 1. В верхней камере нарастает кольцо льда, примеси уходят к центру.','Ступень 1. Концентрат примесей сливается в отдельный бак.','Лёд верхней камеры тает, предочищенная вода стекает в нижнюю.','Ступень 2. Нижняя камера снова замораживает воду.','Ступень 2. Остаток примесей сливается с концентратом.','Лёд нижней камеры тает. На выход идёт вода после двух ступеней.'];
+  let last=-1;const UY=1.55,LY=-.15,HH=1.0,R0=.62;
+  function along(pts,t){const n=pts.length-1,f=clamp01(t)*n,i=Math.min(n-1,Math.floor(f)),k=f-i;return[lerp(pts[i][0],pts[i+1][0],k),lerp(pts[i][1],pts[i+1][1],k),lerp(pts[i][2],pts[i+1][2],k)];}
+  loop(cv,t=>{
+    const W=cv.clientWidth,H=cv.clientHeight,cx=fit(cv,W,H),mob=W<600,tt=t%14.6;let st=0;while(st<6&&tt>=S[st][1])st++;const k=clamp01((tt-S[st][0])/(S[st][1]-S[st][0]));
+    if(st!==last){last=st;cap.textContent=C[st];}
+    const cam=Cam(.35+.05*Math.sin(t*.3),.38,8);cam.fitBox([-1.9,-1.1,-.7,1.9,2.8,.7],W,H,mob?4:14);
+    const it=[];
+    let uL=0,uT=0,lL=0,lT=0,conc=0,outL=0;
+    if(st===0)uL=ease(k);if(st>=1&&st<=2)uL=1;if(st===1)uT=.38*Math.sqrt(k);if(st===2){uT=.38;uL=1;}
+    if(st===3){uT=.38*(1-ease(k));uL=1-ease(k);lL=ease(k);}if(st>=4)lL=1;if(st===4)lT=.38*Math.sqrt(k);if(st===5)lT=.38;if(st===6){lT=.38*(1-ease(k));lL=1-ease(k);outL=ease(k);}
+    conc=st<2?0:st===2?.5*ease(k):st<5?.5:st===5?.5+.25*ease(k):.75;
+    for(const[y0,L,TH]of[[UY,uL,uT],[LY,lL,lT]]){
+      it.push(...off(shell(R0,0,HH,0,6.283,22,GLASS),0,y0,0));it.push(...off(ann(0,R0,0,0,6.283,22,{...GLASS,a:.14}),0,y0,0));
+      if(L>.01)it.push(...off(shell(R0-.01,0,HH*.85*L,0,6.283,22,{c:[70,150,205],a:.14,s:'rgba(150,210,235,.12)'}),0,y0,0));
+      if(TH>.01){it.push(...off(shell(R0-TH,.02,HH*.8,0,6.283,22,ICE),0,y0,0));it.push(...off(ann(R0-TH,R0,HH*.8,0,6.283,22,{...ICE,a:.78}),0,y0,0));}}
+    it.push(...box(-.05,LY+HH,-.05,.05,UY,.05,{c:st===3?[70,200,240]:[110,126,138],s:'rgba(0,0,0,.25)'}));
+    it.push(...box(.62,UY+.02,-.05,1.45,UY+.1,.05,{c:st===2?[230,165,70]:[110,126,138],s:'rgba(0,0,0,.25)'}));
+    it.push(...box(.62,LY+.02,-.05,1.45,LY+.1,.05,{c:st===5?[230,165,70]:[110,126,138],s:'rgba(0,0,0,.25)'}));
+    it.push(...box(1.4,LY+.02,-.05,1.5,UY+.1,.05,{c:[110,126,138],s:'rgba(0,0,0,.25)'}));
+    it.push(...box(1.25,-.85,-.3,1.85,-.25,.3,{c:[150,200,222],a:.08,s:'rgba(190,232,248,.45)'}));
+    if(conc>.01)it.push(...box(1.26,-.84,-.29,1.84,-.84+.55*conc,.29,{c:[214,150,60],a:.5}));
+    it.push(...box(-.05,LY-.45,-.05,.05,LY,.05,{c:st===6?[70,200,240]:[110,126,138],s:'rgba(0,0,0,.25)'}));
+    it.push(...box(-1.85,-.85,-.3,-1.25,-.25,.3,{c:[150,200,222],a:.08,s:'rgba(190,232,248,.45)'}));
+    it.push(...box(-.05,LY-.5,-.05,-1.55,LY-.42,.05,{c:st===6?[70,200,240]:[110,126,138],s:'rgba(0,0,0,.25)'}));
+    if(outL>.01)it.push(...box(-1.84,-.84,-.29,-1.26,-.84+.5*outL,.29,{c:[90,200,242],a:.45}));
+    for(const q of dots){let P=null;const s1=q.i<12,s2=q.i<3;
+      const inUnit=(y0,lev,TH,shrink)=>{const rad=(R0-.08-TH)*(shrink?.55:1)*q.rr;return[Math.cos(q.a)*rad,y0+.05+q.y*HH*.78*lev,Math.sin(q.a)*rad];};
+      if(st===0){if(q.y<uL)P=inUnit(UY,uL,0);}
+      else if(st===1)P=inUnit(UY,1,uT,false);
+      else if(st===2){if(s1)P=inUnit(UY,1,.38);else{const e=clamp01((k-q.dl*.5)*2);if(e<1)P=along([inUnit(UY,1,.38),[.62,UY+.06,0],[1.45,UY+.06,0],[1.45,-.4,0],[1.55,-.7,0]],e);}}
+      else if(st===3){if(s1){const e=clamp01((k-q.dl*.4)*1.7);P=e<.01?inUnit(UY,1,.38):along([inUnit(UY,1,.38),[0,UY,0],[0,LY+HH,0],inUnit(LY,1,0)],e);}}
+      else if(st===4){if(s1)P=inUnit(LY,1,lT);}
+      else if(st===5){if(s2)P=inUnit(LY,1,.38);else if(s1){const e=clamp01((k-q.dl*.5)*2);if(e<1)P=along([inUnit(LY,1,.38),[.62,LY+.06,0],[1.45,LY+.06,0],[1.55,-.6,0]],e);}}
+      else if(st===6){if(s2){const e=clamp01(k*1.3);P=along([inUnit(LY,1,.38),[0,LY-.46,0],[-1.55,LY-.46,0],[-1.55,-.7,0]],e);}}
+      if(P)it.push({d:P,r:.035,col:'#EFAE4C',a:.95,glow:1});}
+    render(cx,cam,it);
+    const L=(p,txt,c,al)=>{const P=cam.p(p);cx.font='600 '+(mob?'15px ':'17px ')+getComputedStyle(document.body).fontFamily;cx.textAlign=al||'center';cx.textBaseline='middle';cx.lineWidth=4;cx.strokeStyle='rgba(8,21,33,.85)';cx.strokeText(txt,P[0],P[1]);cx.fillStyle=c;cx.fillText(txt,P[0],P[1]);};
+    L([0,UY+HH+.22,0],'ступень 1',st<=2?'#8EDCF2':'#9DB3C2');L([-.75,LY+HH*.5,0],'ступень 2',st>=4?'#8EDCF2':'#9DB3C2','right');
+    L([1.55,-1.05,0],'концентрат','#F2C36B');L([-1.55,-1.05,0],'чистая вода','#BDEFFF');
+  });
+})();
+
+/* ===== идея третья: кольцевая камера в разрезе ===== */
+(function(){
+  const cv=document.getElementById('ringCv');if(!cv)return;
+  let yaw=.5,vel=.003,drag=false,lx=0;
+  cv.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;});addEventListener('pointerup',()=>drag=false);
+  cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lx;lx=e.clientX;yaw-=dx*.01;vel=-dx*.0012;});
+  const r=rng(51),fl=Array.from({length:70},()=>({a:r(),s:r()})),bub=Array.from({length:40},()=>({a:r(),s:r(),rr:r()}));
+  const RO=1,RB=.66,RI=.4,HO=2,HB=1.7;
+  loop(cv,t=>{
+    if(!drag){yaw+=vel;vel+=(.003-vel)*.02;}
+    const W=cv.clientWidth,H=cv.clientHeight,cx=fit(cv,W,H),mob=W<600;
+    const cam=Cam(yaw,.42,7.5);cam.fitBox([-1.15,-.1,-1.15,1.15,2.3,1.15],W,H,mob?10:24);
+    const ac=Math.atan2(-Math.cos(yaw),-Math.sin(yaw)),gap=1.05,a0=ac+gap,a1=ac+2*Math.PI-gap,n=26;
+    const ti=.08+.16*(.5+.5*Math.sin(t*.35));
+    const it=[];
+    const wall=(rr,y0,y1,c,a)=>{it.push(...shell(rr,y0,y1,a0,a1,n,{c,a,s:'rgba(10,20,30,.35)'}));};
+    wall(RO+.04,0,HO,[86,104,120],1);it.push(cut(RO,RO+.04,0,HO,a0,{c:[120,138,150]}),cut(RO,RO+.04,0,HO,a1,{c:[120,138,150]}));
+    it.push(...ann(RI,RO+.04,0,a0,a1,n,{c:[70,86,100],a:1,s:'rgba(10,20,30,.3)'}));
+    it.push(...shell(RO-ti,.05,HO*.9,a0,a1,n,{c:[205,242,255],a:.85,s:'rgba(240,252,255,.6)'}));it.push(...ann(RO-ti,RO,HO*.9,a0,a1,n,{...ICE,a:.85}));
+    it.push(cut(RO-ti,RO,.05,HO*.9,a0,{c:[215,245,255],a:.9,s:'rgba(240,252,255,.7)',zb:-.05}),cut(RO-ti,RO,.05,HO*.9,a1,{c:[215,245,255],a:.9,s:'rgba(240,252,255,.7)',zb:-.05}));
+    it.push(...shell(RB,.15,HB,a0,a1,n,{c:[140,160,176],a:.85,s:'rgba(10,20,30,.3)'}));
+    it.push(cut(RB-.02,RB+.02,.15,HB,a0,{c:[170,186,198]}),cut(RB-.02,RB+.02,.15,HB,a1,{c:[170,186,198]}));
+    it.push(...shell(RI,0,HO+.05,a0,a1,n,{c:[128,148,166],a:1,s:'rgba(10,20,30,.3)'}));
+    it.push(cut(RI-.03,RI,0,HO+.05,a0,{c:[120,138,150]}),cut(RI-.03,RI,0,HO+.05,a1,{c:[120,138,150]}));
+    const inArc=a=>{let d=((a-a0)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);return d<=a1-a0;};
+    const pathP=(s)=>{/* вверх по зоне охлаждения, через верх перегородки, вниз по рециркуляции, под низом обратно */
+      const rc=(RO-ti+RB)/2,rr=(RB+RI)/2;
+      if(s<.4){return[rc,lerp(.2,HB+.05,s/.4)];}
+      if(s<.5){return[lerp(rc,rr,(s-.4)/.1),HB+.18];}
+      if(s<.9){return[rr,lerp(HB+.05,.2,(s-.5)/.4)];}
+      return[lerp(rr,rc,(s-.9)/.1),.08];};
+    for(const q of fl){const a=a0+(a1-a0)*q.a;const s=(q.s+t*.12)%1;const[pr,py]=pathP(s);
+      it.push({d:[pr*Math.cos(a),py,pr*Math.sin(a)],r:.028,col:'#7FD3F0',a:.9,glow:1});}
+    for(const b of bub){const a=a0+(a1-a0)*b.a;const s=(b.s+t*.35)%1;const pr=RB+.05+(RO-ti-RB-.1)*b.rr;
+      it.push({d:[pr*Math.cos(a),lerp(.1,HB,s),pr*Math.sin(a)],r:.018,col:'#FFFFFF',a:.7*(1-s)});}
+    render(cx,cam,it);
+    const L=(p,txt,c)=>{const P=cam.p(p);cx.font='600 '+(mob?'14px ':'15px ')+getComputedStyle(document.body).fontFamily;cx.textAlign='center';cx.textBaseline='middle';cx.lineWidth=4;cx.strokeStyle='rgba(8,21,33,.85)';cx.strokeText(txt,P[0],P[1]);cx.fillStyle=c;cx.fillText(txt,P[0],P[1]);};
+    const ca=Math.cos(a1),sa=Math.sin(a1),cb=Math.cos(a0),sb=Math.sin(a0);
+    L([(RO+.12)*ca,.45,(RO+.12)*sa],'корпус','#CFE3EC');
+    L([(RO-ti/2)*ca,1.35,(RO-ti/2)*sa],'лёд','#FFFFFF');
+    L([RB*ca,.95,RB*sa],'перегородка','#CFE3EC');
+    L([RI*cb,1.6,RI*sb],'внутренний корпус','#CFE3EC');
+    L([(RB+RO)/2*cb,.35,(RB+RO)/2*sb],'зона охлаждения','#8EDCF2');
+  });
+})();
+</script>
+</body>
+</html>
