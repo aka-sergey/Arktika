@@ -296,13 +296,13 @@ footer{padding:40px 24px 60px;text-align:center}
 <section class="hero">
   <div class="head">
     <p class="caption reveal">Расследование · патенты · сравнение</p>
-    <h1 class="reveal" style="transition-delay:.08s">Разбор истории с талой водой</h1>
+    <a href="index.html" style="color:inherit">← Главная</a><h1 class="reveal" style="transition-delay:.08s">Разбор истории с талой водой</h1>
     <p class="lead reveal" style="transition-delay:.16s">В 2016 году на полках появилась премиальная вода «Талая», очищенная замораживанием. Через два года бренд перестал продвигаться, а потом исчез. Разбираем, кто её выпускал, какая технология стоит за похожими установками и чем от неё отличаются патенты PRISTINAM.</p>
     <p class="caption reveal" style="transition-delay:.24s">Срез данных: 30 ноября 2026 года</p>
   </div>
   <div class="wide screen reveal" style="transition-delay:.3s"><div class="scr"><canvas id="heroCv" aria-hidden="true"></canvas></div></div>
 </section>
-<nav class="nav" aria-label="Разделы">
+<nav class="nav" aria-label="Разделы"><a href="index.html">← Главная</a><a href="index.html#technology">Цикл очистки</a>
   <a href="#inv">Расследование</a><a href="#a8">Патент «Группы А8»</a><a href="#pr">Патенты PRISTINAM</a><a href="#cmp">Сравнение</a>
 </nav>
 
@@ -790,13 +790,199 @@ footer{padding:40px 24px 60px;text-align:center}
 
 <section>
   <div class="wrap">
-    <h2 class="reveal">Идея вторая: две ступени очистки</h2>
-    <p class="reveal">Камеры стоят каскадом, одна под другой. Вода, очищенная в верхней камере, стекает в нижнюю и проходит перекристаллизацию ещё раз. Концентрат примесей после каждой ступени уходит в отдельный бак.</p>
+    <h2 class="reveal">Две камеры и три пути воды</h2>
+    <p>В режиме с отделением первой ледяной фракции в нижнюю камеру переходит незамёрзшая вода. Верхний лёд затем тает и уходит в слив. Внизу отделяют концентрат, а растопленный основной лёд направляют через фильтр в накопитель.</p>
+    <p>Показанный в <a href="https://patents.google.com/patent/US20220073374A1/en">заявке PRISTINAM</a> режим не подтверждает изменения изотопного состава без измерений. Для сравнения показано устройство А8. Связь А8 с ОВК документально не установлена.</p>
   </div>
-  <div class="wide reveal" style="margin-top:28px">
-    <div class="screen"><div class="scr"><canvas id="cascCv" style="height:clamp(480px,72vh,720px)" aria-label="Каскад из двух камер"></canvas></div></div>
-    <div class="recess js-only" style="padding:14px 18px;margin-top:18px"><p id="cascCap" class="scap" style="margin:0;font-weight:600"></p></div>
-    <p class="caption" style="margin-top:12px">Количество янтарных точек условное: оно показывает принцип, а не результаты измерений.</p>
+  <div class="wide" id="cycle">
+<!-- CYCLE-START -->
+<style>
+#rig{--rim:#426479;--frost:#e9fbff;--aqua:#80dafa;color:#ecf6fb;background:#102d40;font:15px/1.5 Arial,sans-serif;max-width:1320px;margin:30px auto 0;border:1px solid var(--rim);text-align:left;overflow:hidden}
+#rig *{box-sizing:border-box}#rig button{font:inherit;font-size:14px;background:none;border:0;color:#cee2ee;cursor:pointer;padding:12px 14px;white-space:nowrap;line-height:1.35;border-radius:0}
+#rig button:hover,#rig button[aria-pressed=true]{color:white;background:#214760}#rig button[aria-pressed=true]{box-shadow:inset 0 -2px #87dbf8}
+#rig .stages,#rig .rbar,#rig .rkey,#rig .rig-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#rig .stages{background:#0b2333;border-bottom:1px solid var(--rim);gap:1px}
+#rig .stages button{flex:1}
+#rig .rbar{padding:10px 15px;border-top:1px solid var(--rim);gap:14px}
+#rig .rbar input{flex:1;min-width:80px;accent-color:#98def9;cursor:pointer;margin:0}
+#rig button#run{width:125px;color:#0f3046;background:var(--frost);padding:10px 14px;font-weight:bold}
+#rig .rkey{justify-content:center;gap:8px 18px;font-size:12px;color:#d4e4ee;padding:10px 6px;border-top:1px solid var(--rim)}
+#rig .rkey i{display:inline-block;width:11px;height:11px;border-radius:100%;margin-right:6px;vertical-align:-1px}
+#rig .rigs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#rig .rig-head{justify-content:space-between;font-size:16px;font-weight:600;padding:14px 18px 0}
+#rig .rig-head span{font-size:11px;color:#99c3d6;letter-spacing:.1em}
+#rig article{margin:0;min-width:0}#rig article+article{border-left:1px solid var(--rim)}
+#rig .diagram{display:block;width:100%;height:auto;max-height:510px;margin:auto}
+#rig article p{padding:0 20px 20px;margin:0;font:15px/1.5 Arial,sans-serif;color:#cfe2ec;min-height:110px;max-width:none}
+#rig article p strong{color:white}#rig .rig-foot{background:#0c2434;padding:14px 20px;font-size:13px;color:#b8d2df}
+#rig .rig-choice{display:none}
+@media(max-width:780px){#rig .rigs{display:block}#rig article+article{border:0}#rig .rig-choice{display:flex;border-bottom:1px solid var(--rim)}#rig .rig-choice button{flex:1}
+#rig[data-unit="P"] #rigA,#rig[data-unit="A"] #rigP{display:none}#rig .stages{display:grid;grid-template-columns:repeat(3,1fr)}#rig button{padding:9px 5px;font-size:12px}#rig .stages button{white-space:normal}#rig .rig-head{font-size:14px;padding-inline:12px}#rig .rbar{padding:10px;gap:7px}#rig .rbar button#run{width:94px;padding:10px 5px}#rig article p{font-size:14px;min-height:115px;padding:4px 12px 12px}#rig .rkey{font-size:11px;gap:6px 11px}#rig .rig-foot{font-size:12px;padding:12px}}
+</style>
+<div id="rig" data-unit="P">
+<div class="stages" role="group" aria-label="Этап цикла"></div>
+<div class="rig-choice"><button data-unit="A" aria-pressed="false">Группа А8</button><button data-unit="P" aria-pressed="true">PRISTINAM</button></div>
+<div class="rigs">
+<article id="rigA"><div class="rig-head">Группа А8 <span>EA 023930</span></div><svg class="diagram" viewBox="0 0 460 408" role="img" aria-label="Плоская камера с термоэлементами и раздельным сливом"></svg><p></p></article>
+<article id="rigP"><div class="rig-head">PRISTINAM <span>US 12017929</span></div><svg class="diagram" viewBox="0 0 460 408" role="img" aria-label="Каскад камер с компрессором, отдельными потоками воды и тепла"></svg><p></p></article>
+</div>
+<div class="rkey"><span><i style="background:#18a6da"></i>Вода</span><span><i style="background:#e2fbff"></i>Лёд</span><span><i style="background:#eaae52"></i>Слив</span><span><i style="background:#ff8266"></i>Перенос тепла</span></div>
+<div class="rbar"><button id="run">Пуск</button><input id="time" type="range" min="0" max="600" step="1" value="175" aria-label="Положение в цикле"><button id="rewind">К началу</button></div>
+<div class="rig-foot">Инженерная реконструкция. У А8 показан один из двух баков. Для PRISTINAM выбран вариант с отделением первой ледяной фракции. Этапы сопоставлены по смыслу, длительность и объёмы условны. Цвет показывает путь потока. Точки в жидкости обозначают примеси, их число не отражает концентрацию.</div>
+</div>
+<script>
+(()=>{
+const rig=document.getElementById('rig'),one=q=>rig.querySelector(q);
+const scenes=[
+['Подача','Через фильтр в бак поступает вода. Одна широкая стенка соединена с термоэлементами. Узкую щель показали шире, чтобы был виден фронт льда.','Верхняя камера заполняется водой. Внутри неё два цилиндра образуют кольцевой зазор. В продольном разрезе видны две стороны кольца.'],
+['Первый лёд','Лёд нарастает от холодной пластины. Соли концентрируются в жидкой части. В описании А8 указан слой льда 2,5–3 см.','На внутренней стенке остаётся первая ледяная фракция. Для следующей ступени нужна вода, которая пока остаётся жидкой.'],
+['Разделение','Открывается слив концентрата. Лёд остаётся на пластине. Слив отделён от выхода продукта.','Открывается клапан 29. Незамёрзшая вода стекает в нижнюю камеру. Первая ледяная фракция остаётся наверху.'],
+['Перенос тепла','Термоэлементы нагревают стенку. Лёд тает в том же баке. Талая вода скапливается внизу.','Внизу растёт лёд. Холодильный контур через компрессор передаёт тепло наверх и растапливает первую фракцию. Хладагент и питьевая вода движутся раздельно.'],
+['Отвод остатка','По отдельному трубопроводу талая вода уходит в накопитель. Следующий цикл начнётся с новой подачи воды.','Клапаны 30 и 32 отводят талую первую фракцию сверху и незамёрзший концентрат снизу. В нижней камере остаётся основной лёд.'],
+['Выход воды','Вода уже в накопителе. Тепло при следующей заморозке будет отводиться наружу. Фактический расход энергии нужно измерять.','Сверху замерзает новая порция, тепло идёт вниз. Основной лёд тает, и клапан 31 направляет воду через фильтр в накопитель. Клапан 29 откроется после отбора продукта.']
+];
+const A=one('#rigA svg'),P=one('#rigP svg'),range=one('#time'),run=one('#run');
+const colors={ice:'#d8f6ff',water:'#37cbff',waste:'#ffb649',heat:'#ff8765'};
+const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+const rect=(x,y,w,h,fill,r=0,more='')=>`<rect x="${x}" y="${y}" width="${Math.max(0,w)}" height="${Math.max(0,h)}" rx="${r}" fill="${fill}" ${more}/>`;
+const line=(d,c,w=1,m='')=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" ${m}/>`;
+const circ=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+const oval=(x,y,w,h,c)=>`<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${c}"/>`;
+const text=(x,y,s,c='#bedcea',size=12,a='middle')=>`<text x="${x}" y="${y}" fill="${c}" text-anchor="${a}" font-size="${size}" font-family="Arial,sans-serif">${s}</text>`;
+const bolt=(x,y)=>circ(x,y,3,'#334c58')+circ(x-.35,y-.4,2.1,'#c7dee5')+line(`M${x-1} ${y+1}l2 -2`,'#456373',.9);
+const metal='url(#steel)',dark='url(#shaft)',ice='url(#iceF)',water='url(#fluid)';
+function defs(){
+ const grad=(id,c,vertical=false)=>`<linearGradient id="${id}" ${vertical?'x1="0" x2="0" y1="0" y2="1"':''}>${c.map((v,i)=>'<stop offset="'+i/(c.length-1)+'" stop-color="'+v+'"/>').join('')}</linearGradient>`;
+ return '<defs>'+grad('steel',['#506d80','#b8ced5','#f2fbff','#91aebc','#5d7c8f','#2a465e','#698a99'])+grad('shaft',['#163047','#618698','#354e66','#102638','#416279'])+grad('fluid',['#56caee','#0b85b5','#005286'],true)+grad('iceF',['#a8defa','#f7ffff','#c8ebf3','#eafaff'])+grad('capF',['#dae9ec','#95b2bd','#506e82'],true)+
+ '<pattern id="crystals" width="21" height="28" patternUnits="userSpaceOnUse"><path d="M0 10 7 0 15 11 8 24Z M18 14 21 24 11 28Z" fill="#fff" opacity=".49"/><path d="M0 10 8 24 15 11 7 0" fill="#6fb8dd" opacity=".19"/></pattern></defs>';
+}
+function tube(d,id,w=10){
+ return line(d,'#071e31',w+3)+line(d,'#607e90',w)+line(d,'#a9c5cf',w*.7)+line(d,'#4e7289',w*.42)+line(d,'#eafcff',1.2,'transform="translate(-1.5,-1)" opacity=".75"')+`<g data-pipe="${id}"></g>`;
+}
+const valve=(x,y,n)=>`<g transform="translate(${x},${y})">`+rect(-11,-9,22,18,dark,3)+rect(-7,-12,14,24,metal,2)+rect(-10,-5,20,10,'#112f45',1)+text(0,3,n,'#dcf7ff',9)+'</g>';
+const tag=(x,y,t)=>rect(x-34,y-12,68,17,'#0b2539',2)+text(x,y,t,'#c1d9e7',10);
+function flange(cx,cy,r){
+ return rect(cx-r,cy,r*2,8,metal)+oval(cx,cy+8,r,9,metal)+oval(cx,cy,r,10,'url(#capF)')+oval(cx,cy,r-7,8,dark)+oval(cx,cy,r-10,7,metal)+rep(10,i=>bolt(cx+(r-4)*Math.cos(i*Math.PI/5),cy+9*Math.sin(i*Math.PI/5)));
+}
+const feet=(x,y,w)=>rep(2,i=>rect(x+i*w-9,y,18,22,metal,2)+rect(x+i*w-14,y+16,28,8,dark,3)+rect(x+i*w-13,y+16,26,2,'#90adbb'));
+function support(x,y,w,h){
+ return rep(2,i=>rect(x+i*w,y,12,h,dark,1)+rect(x+i*w+2,y,1.7,h,'#7195a5')+rep(6,j=>bolt(x+i*w+6,y+14+j*(h-28)/5)))+
+ rect(x-6,y-4,w+24,12,dark,2)+rect(x-6,y-4,w+24,1.6,'#82a3b3')+rect(x-6,y+h-10,w+24,12,dark,2)+feet(x+6,y+h-1,w);
+}
+function a8(){
+ let s=support(112,63,218,263)+tube('M227 20V104','in')+valve(227,51,'17')+text(244,29,'Подача','#a7d3e6',12,'start');
+ s+=tube('M265 292V333Q265 344 253 344H98V372','out')+tube('M305 292V327Q305 338 316 338H367V372','brine')+valve(98,346,'8')+valve(367,345,'30');
+ s+=rect(120,80,219,218,dark,7)+rect(115,86,216,218,'url(#capF)',6)+rect(127,99,191,191,'#17394c',2);
+ s+=rect(133,104,181,181,'#0a293e')+'<g id="flatWater"></g>';
+ s+=rect(125,99,11,190,metal)+rect(315,99,6,190,metal)+rep(7,i=>bolt(131+30*i,93)+bolt(131+30*i,297));
+ s+=rect(94,103,30,182,metal,2)+rep(6,i=>rect(95,106+i*30,26,25,dark,2)+rect(98,109+i*30,19,19,'#7291a0',1)+bolt(107,118+i*30));
+ s+=rect(65,111,30,166,dark,3)+rep(25,i=>rect(50,114+i*6.5,42,3.8,'url(#capF)',.6));
+ s+=rect(342,112,14,165,metal,2)+rep(31,i=>line(`M344 ${119+i*5}h${i%5===0?10:5}`,'#2d5366',1));
+ s+=line('M99 117H72L52 76H17','#7396a9')+text(16,68,'Пластины','#c2deeb',12,'start')+
+ text(98,393,'В накопитель','#80dafa',13)+text(367,393,'Слив','#ffd58a',13)+text(388,193,'Бак 1')+line('M365 200H352','#809ca8')+'<g id="plateHeat"></g>';
+ return s;
+}
+function drum(cx,cy,number){
+ let s=oval(cx,cy+96,85,11,metal)+rect(cx-85,cy,170,96,metal)+rect(cx-70,cy+10,140,80,'#092336')+
+ `<g id="ann${number}"></g>`+rect(cx-16,cy+7,32,89,dark)+oval(cx,cy+92,16,2,dark);
+ for(const dir of [-1,1]){
+  const x=cx+dir*70;
+  s+=rect(x-2,cy+9,4,82,'#a9c9d6')+rect(cx+dir*26-1.6,cy+16,3.2,68,metal,1);
+  s+=rep(9,j=>rect(dir===1?x+3:x-14,cy+14+j*8,11,4,'url(#capF)',1));
+ }
+ s+=flange(cx,cy+89,91)+flange(cx,cy,91)+tag(cx,cy+2,'Ступень '+number);
+ return s;
+}
+function prist(){
+ let s=support(103,32,208,296)+tube('M213 10V58','in')+text(228,16,'Подача','#b8e4f2',12,'start');
+ s+=tube('M214 135V230','pass')+valve(214,185,'29');
+ s+=tube('M147 128V149Q147 162 133 162H57V371','first')+valve(84,162,'30')+tube('M144 312V343H57','last')+valve(95,343,'32');
+ s+=tube('M256 306V359Q256 369 268 369H374','out')+valve(256,345,'31')+rect(304,360,37,18,metal,3)+rep(6,j=>line(`M${310+j*5} 362v14`,'#395165',1.4));
+ s+=tube('M284 78H375Q396 78 396 99V266Q396 286 375 286H287','thermal',12)+tube('M288 115H344V245H287','return',7);
+ s+=drum(213,44,'I')+drum(213,213,'II');
+ s+=rect(365,152,62,69,dark,7)+oval(396,152,31,9,'url(#capF)')+oval(396,221,31,7,dark)+rect(369,166,54,38,metal,2)+rep(13,i=>rect(371+i*4,168,2,34,'#304f65',.5))+rect(360,171,71,34,'#102d40',3)+text(396,184,'18','#d0f0f9',12);
+ s+=text(395,198,'Компрессор','#d8e6f4',10)+text(57,393,'Слив','#ffd58a',13)+text(335,393,'Фильтр и накопитель','#80dafa',12);
+ return s;
+}
+function mount(svg,content,id){
+ svg.innerHTML=(defs()+content).replace(/id="/g,'id="'+id+'-').replace(/url\(#/g,'url(#'+id+'-');
+ svg.querySelectorAll('[data-pipe]').forEach(g=>{g.dataset.d=g.previousElementSibling.getAttribute('d')});
+}
+mount(A,a8(),'a');mount(P,prist(),'p');
+function flow(svg,id,on,t,type='water',reverse=false){
+ const el=svg.querySelector('[data-pipe="'+id+'"]'),d=el.dataset.d;
+ el.innerHTML=on?line(d,colors[type],5)+line(d,'#fff',2.4,`stroke-dasharray="6 14" stroke-dashoffset="${(reverse?1:-1)*t*270}"`):'';
+}
+function fill(x,y,w,h,f,l,salt,t,active){
+ const frozen=w*f, wet=(w-frozen), high=h*l;
+ let g=rect(x+frozen,y+h-high,wet,high,water);
+ if(high>2){
+  g+=rect(x+frozen,y+h-high,wet,1.8,'#94ecfb');
+  if(salt)g+=rep(Math.ceil(w*.22*l),i=>circ(x+frozen+3+(wet-6)*((i*.7385+.2)%1),y+h-high+3+(high-6)*((i*.437+.21+t*.12)%1),w>100?1.8:1.35,'#ffd181'));
+ }
+ if(frozen>0)g+=rect(x,y,frozen,h,ice)+rect(x,y,frozen,h,'url(#crystals)')+rect(x+frozen-1,y,1,h,'#fff');
+ if(active&&high>20&&wet>20)g+=line(`M${x+frozen+6} ${y+h-7}V${y+h-high+10}Q${x+frozen+6} ${y+h-high+4} ${x+w-7} ${y+h-high+5}V${y+h-7}`,'#e0faff',1.6,`stroke-dasharray="4 10" stroke-dashoffset="${-t*178}"`);
+ return g;
+}
+function ann(n,y,f,l,dirt,t,freeze){
+ const left=fill(145,y,52,68,f,l,dirt,t,freeze).replaceAll('url(#','url(#p-');
+ one('#p-ann'+n).innerHTML=left+'<g transform="translate(426 0) scale(-1 1)">'+left+'</g>';
+}
+function thermal(f,t){
+ one('#a-plateHeat').innerHTML=f?rep(6,i=>rect(120,106+i*30,5,26,f>0?colors.heat:colors.water,1))+
+ rep(4,i=>line(`M${f>0?21:48} ${137+37*i}h${f>0?26:-26}`,colors.heat,3,`stroke-dasharray="5 7" stroke-dashoffset="${-t*120}"`)):'';
+}
+let t=1.75,playing=false,stamp=0,raf=0,stage=-1;
+const clamp=x=>Math.max(0,Math.min(x,1));
+function draw(){
+ const i=Math.min(5,Math.floor(t)),p=t-i;
+ if(stage!==i){
+  stage=i;
+  one('#rigA p').innerHTML='<strong>'+scenes[i][0]+'. </strong>'+scenes[i][1];
+  one('#rigP p').innerHTML='<strong>'+scenes[i][0]+'. </strong>'+scenes[i][2];
+  rig.querySelectorAll('.stages button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+ }
+ range.value=Math.round(t*100);
+ range.setAttribute('aria-valuetext',scenes[i][0]+' · '+Math.round(p*100)+'%');
+ const af=.73*clamp(t-1)*(1-clamp(t-3)),al=i===0?p:i===1?1:i===2?1-p:i===3?.73*p/(1-af):i===4?.73*(1-p):0;
+ one('#a-flatWater').innerHTML=fill(136,140,178,145,af,al,t<3,t,false).replaceAll('url(#','url(#a-');
+ thermal(i===1?-1:i===3?1:0,t);
+ flow(A,'in',i===0,t);flow(A,'brine',i===2,t,'waste');flow(A,'out',i===4,t);
+ const topIce=.21*(clamp(t-1)*(1-clamp(t-3))+clamp((t-5.16)*1.97));
+ const topWater=i===0?p:i===1?1:i===2?1-p:i===3?.21*p/(1-topIce):i===4?.21*(1-p):clamp(p*6);
+ const melt=clamp(p*1.5),core=i<3?0:i===3?.40*p:i===4?.40:.40*(1-melt);
+ const lower=i===2?p:i===3?1:i===4?1-p:i===5?.40*melt/(1-core)*(1-clamp((p-.67)/.33)):0;
+ ann('I',56,topIce,topWater,t<3||i===5,t,i===1||i===5&&p>.16);
+ ann('II',225,core,lower,i<5,t,i===3);
+ flow(P,'in',i===0||i===5&&p<1/6,t);flow(P,'pass',i===2,t);
+ flow(P,'first',i===4,t,'waste');flow(P,'last',i===4,t,'waste');
+ flow(P,'out',i===5&&p>.67&&p<1,t);
+ const exchange=i===3||i===5&&p<.67;
+ flow(P,'thermal',exchange,t,'heat',i===3);flow(P,'return',exchange,t,'water',i!==3);
+}
+function pause(){playing=false;cancelAnimationFrame(raf);run.textContent=t>=6?'Повторить':'Пуск'}
+function frame(now){
+ if(!playing)return;
+ if(now-stamp>=40){
+  t=Math.min(6,t+Math.min(110,now-stamp)/4400);stamp=now;draw();
+  if(t===6){pause();return}
+ }
+ raf=requestAnimationFrame(frame);
+}
+function seek(v){t=v;pause();draw()}
+one('.stages').innerHTML=scenes.map(([label])=>'<button type="button">'+label+'</button>').join('');
+rig.querySelectorAll('.stages button').forEach((b,i)=>b.onclick=()=>seek(i+(i===5?.81:.72)));
+rig.querySelectorAll('.rig-choice button').forEach(b=>b.onclick=()=>{
+ rig.dataset.unit=b.dataset.unit;
+ rig.querySelectorAll('.rig-choice button').forEach(x=>x.setAttribute('aria-pressed',String(b===x)));
+});
+run.onclick=()=>{if(playing){pause();return}if(t>=6)t=0;playing=true;run.textContent='Пауза';stamp=performance.now();raf=requestAnimationFrame(frame)};
+one('#rewind').onclick=()=>seek(0);range.oninput=()=>seek(+range.value/100);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+draw();
+})();
+</script>
+<!-- CYCLE-END -->
   </div>
 </section>
 
@@ -826,14 +1012,14 @@ footer{padding:40px 24px 60px;text-align:center}
 <!-- СРАВНЕНИЕ -->
 <section id="cmp">
   <div class="wrap">
-    <h2 class="reveal">Сравнение двух подходов</h2>
+    <h2 class="reveal">Сравнение двух подходов</h2><p><a href="index.html#technology">Посмотреть цикл работы в разрезе →</a></p><p>Поставка аппарата «Группы А8» на завод ОВК не установлена. Здесь сравниваем технические описания двух патентов.</p>
     <p class="reveal">Принцип у обоих один: лёд вытесняет примеси. Различается то, как устроена камера и что происходит с теплом.</p>
   </div>
   <div class="wide cmp">
     <div class="row h"><div></div><div>«Группа А8», EA023930</div><div>PRISTINAM</div></div>
     <div class="row reveal"><div class="c">Чем морозят и греют</div><div class="a8"><span class="lbl">«Группа А8»</span>Термоэлементы на стенке бака</div><div class="pr"><span class="lbl">PRISTINAM</span>Холодильный контур с компрессором</div></div>
     <div class="row reveal"><div class="c">Тепло заморозки</div><div class="a8"><span class="lbl">«Группа А8»</span>Уходит наружу, лёд потом греют заново</div><div class="pr"><span class="lbl">PRISTINAM</span>Переносится в соседнюю камеру, где тает лёд</div></div>
-    <div class="row reveal"><div class="c">Ступени очистки</div><div class="a8"><span class="lbl">«Группа А8»</span>Одна: заморозка и таяние в одном баке</div><div class="pr"><span class="lbl">PRISTINAM</span>Две: верхняя камера, затем нижняя</div></div>
+    <div class="row reveal"><div class="c">Ступени очистки</div><div class="a8"><span class="lbl">«Группа А8»</span>Одна: заморозка и таяние в одном баке</div><div class="pr"><span class="lbl">PRISTINAM</span>Две камеры. В выбранном режиме вниз переходит незамёрзшая часть</div></div>
     <div class="row reveal"><div class="c">Форма камеры</div><div class="a8"><span class="lbl">«Группа А8»</span>Плоская прямоугольная щель</div><div class="pr"><span class="lbl">PRISTINAM</span>Кольцевая щель между цилиндрами с перегородкой</div></div>
     <div class="row reveal"><div class="c">Движение воды при заморозке</div><div class="a8"><span class="lbl">«Группа А8»</span>В описании не упоминается</div><div class="pr"><span class="lbl">PRISTINAM</span>Рециркуляция вокруг перегородки, в одном варианте подача воздуха</div></div>
     <div class="row reveal"><div class="c">Настройка</div><div class="a8"><span class="lbl">«Группа А8»</span>Фазы по датчикам уровня и платам управления</div><div class="pr"><span class="lbl">PRISTINAM</span>Режим подбирается под заданные ppm, pH и ОВП</div></div>
@@ -857,7 +1043,7 @@ footer{padding:40px 24px 60px;text-align:center}
     <ol class="three">
       <li class="reveal">«Талую» выпускала ОВК с февраля 2016 года. После осени 2018 года бренд перестал продвигаться, а причина остановки документами не установлена.</li>
       <li class="reveal" style="transition-delay:.08s">Поставщик линии для «Талой» неизвестен. Патент «Группы А8» описывает похожий принцип, но связь этой компании с ОВК не доказана, а сам патент прекратил действие в 2017–2018 годах.</li>
-      <li class="reveal" style="transition-delay:.16s">Патенты PRISTINAM закрывают слабые места такой схемы: тепло заморозки идёт на таяние соседней камеры, вода очищается в две ступени, а кольцевая камера с циркуляцией быстрее намораживает лёд.</li>
+      <li class="reveal" style="transition-delay:.16s">PRISTINAM использует тепло заморозки для таяния льда в соседней камере. Чтобы посчитать эффект в рублях на литр, нужны замеры на работающей установке.</li>
     </ol>
     <h2 class="reveal" style="margin-top:80px">Судьба патента EA023930</h2>
     <p class="reveal">Заявка подана 11 сентября 2013 года, патент выдан 29 июля 2016 года. В 2017 году он прекратил действие в Армении, Азербайджане, Беларуси, Казахстане, Киргизии, Таджикистане и Туркменистане, а в 2018 году в России. Причина в обоих случаях одна: не уплачены пошлины за поддержание.</p>
@@ -1334,54 +1520,6 @@ const ICE={c:[195,238,252],a:.62,s:'rgba(230,250,255,.55)'};
       L([0,-.62,0],isF?'оба бака морозят':'оба бака тают, тепло из сети',isF?'#8EDCF2':'#FFE27A');
       if(h!==half){half=h;cap.textContent=isF?'Оба бака замораживают воду одновременно. Термоэлементы забирают тепло у воды и сбрасывают его в воздух.':'Теперь оба бака растапливают лёд. Тепло для этого берётся заново, из электросети.';}
     }
-  });
-})();
-
-/* ===== идея вторая: каскад из двух камер ===== */
-(function(){
-  const cv=document.getElementById('cascCv');if(!cv)return;const cap=document.getElementById('cascCap');
-  const r=rng(41),N=60,dots=Array.from({length:N},(_,i)=>({a:r()*6.283,rr:Math.sqrt(r()),y:r(),i,dl:r()}));
-  const S=[[0,2],[2,4.6],[4.6,5.8],[5.8,7.8],[7.8,10.4],[10.4,11.6],[11.6,14]];
-  const C=['Ступень 1. Вода заполняет верхнюю камеру.','Ступень 1. В верхней камере нарастает кольцо льда, примеси уходят к центру.','Ступень 1. Концентрат примесей сливается в отдельный бак.','Лёд верхней камеры тает, предочищенная вода стекает в нижнюю.','Ступень 2. Нижняя камера снова замораживает воду.','Ступень 2. Остаток примесей сливается с концентратом.','Лёд нижней камеры тает. На выход идёт вода после двух ступеней.'];
-  let last=-1;const UY=1.55,LY=-.15,HH=1.0,R0=.62;
-  function along(pts,t){const n=pts.length-1,f=clamp01(t)*n,i=Math.min(n-1,Math.floor(f)),k=f-i;return[lerp(pts[i][0],pts[i+1][0],k),lerp(pts[i][1],pts[i+1][1],k),lerp(pts[i][2],pts[i+1][2],k)];}
-  loop(cv,t=>{
-    const W=cv.clientWidth,H=cv.clientHeight,cx=fit(cv,W,H),mob=W<600,tt=t%14.6;let st=0;while(st<6&&tt>=S[st][1])st++;const k=clamp01((tt-S[st][0])/(S[st][1]-S[st][0]));
-    if(st!==last){last=st;cap.textContent=C[st];}
-    const cam=Cam(.35+.05*Math.sin(t*.3),.38,8);cam.fitBox([-1.9,-1.1,-.7,1.9,2.8,.7],W,H,mob?4:14);
-    const it=[];
-    let uL=0,uT=0,lL=0,lT=0,conc=0,outL=0;
-    if(st===0)uL=ease(k);if(st>=1&&st<=2)uL=1;if(st===1)uT=.38*Math.sqrt(k);if(st===2){uT=.38;uL=1;}
-    if(st===3){uT=.38*(1-ease(k));uL=1-ease(k);lL=ease(k);}if(st>=4)lL=1;if(st===4)lT=.38*Math.sqrt(k);if(st===5)lT=.38;if(st===6){lT=.38*(1-ease(k));lL=1-ease(k);outL=ease(k);}
-    conc=st<2?0:st===2?.5*ease(k):st<5?.5:st===5?.5+.25*ease(k):.75;
-    for(const[y0,L,TH]of[[UY,uL,uT],[LY,lL,lT]]){
-      it.push(...off(shell(R0,0,HH,0,6.283,22,GLASS),0,y0,0));it.push(...off(ann(0,R0,0,0,6.283,22,{...GLASS,a:.14}),0,y0,0));
-      if(L>.01)it.push(...off(shell(R0-.01,0,HH*.85*L,0,6.283,22,{c:[70,150,205],a:.14,s:'rgba(150,210,235,.12)'}),0,y0,0));
-      if(TH>.01){it.push(...off(shell(R0-TH,.02,HH*.8,0,6.283,22,ICE),0,y0,0));it.push(...off(ann(R0-TH,R0,HH*.8,0,6.283,22,{...ICE,a:.78}),0,y0,0));}}
-    it.push(...box(-.05,LY+HH,-.05,.05,UY,.05,{c:st===3?[70,200,240]:[110,126,138],s:'rgba(0,0,0,.25)'}));
-    it.push(...box(.62,UY+.02,-.05,1.45,UY+.1,.05,{c:st===2?[230,165,70]:[110,126,138],s:'rgba(0,0,0,.25)'}));
-    it.push(...box(.62,LY+.02,-.05,1.45,LY+.1,.05,{c:st===5?[230,165,70]:[110,126,138],s:'rgba(0,0,0,.25)'}));
-    it.push(...box(1.4,LY+.02,-.05,1.5,UY+.1,.05,{c:[110,126,138],s:'rgba(0,0,0,.25)'}));
-    it.push(...box(1.25,-.85,-.3,1.85,-.25,.3,{c:[150,200,222],a:.08,s:'rgba(190,232,248,.45)'}));
-    if(conc>.01)it.push(...box(1.26,-.84,-.29,1.84,-.84+.55*conc,.29,{c:[214,150,60],a:.5}));
-    it.push(...box(-.05,LY-.45,-.05,.05,LY,.05,{c:st===6?[70,200,240]:[110,126,138],s:'rgba(0,0,0,.25)'}));
-    it.push(...box(-1.85,-.85,-.3,-1.25,-.25,.3,{c:[150,200,222],a:.08,s:'rgba(190,232,248,.45)'}));
-    it.push(...box(-.05,LY-.5,-.05,-1.55,LY-.42,.05,{c:st===6?[70,200,240]:[110,126,138],s:'rgba(0,0,0,.25)'}));
-    if(outL>.01)it.push(...box(-1.84,-.84,-.29,-1.26,-.84+.5*outL,.29,{c:[90,200,242],a:.45}));
-    for(const q of dots){let P=null;const s1=q.i<12,s2=q.i<3;
-      const inUnit=(y0,lev,TH,shrink)=>{const rad=(R0-.08-TH)*(shrink?.55:1)*q.rr;return[Math.cos(q.a)*rad,y0+.05+q.y*HH*.78*lev,Math.sin(q.a)*rad];};
-      if(st===0){if(q.y<uL)P=inUnit(UY,uL,0);}
-      else if(st===1)P=inUnit(UY,1,uT,false);
-      else if(st===2){if(s1)P=inUnit(UY,1,.38);else{const e=clamp01((k-q.dl*.5)*2);if(e<1)P=along([inUnit(UY,1,.38),[.62,UY+.06,0],[1.45,UY+.06,0],[1.45,-.4,0],[1.55,-.7,0]],e);}}
-      else if(st===3){if(s1){const e=clamp01((k-q.dl*.4)*1.7);P=e<.01?inUnit(UY,1,.38):along([inUnit(UY,1,.38),[0,UY,0],[0,LY+HH,0],inUnit(LY,1,0)],e);}}
-      else if(st===4){if(s1)P=inUnit(LY,1,lT);}
-      else if(st===5){if(s2)P=inUnit(LY,1,.38);else if(s1){const e=clamp01((k-q.dl*.5)*2);if(e<1)P=along([inUnit(LY,1,.38),[.62,LY+.06,0],[1.45,LY+.06,0],[1.55,-.6,0]],e);}}
-      else if(st===6){if(s2){const e=clamp01(k*1.3);P=along([inUnit(LY,1,.38),[0,LY-.46,0],[-1.55,LY-.46,0],[-1.55,-.7,0]],e);}}
-      if(P)it.push({d:P,r:.035,col:'#EFAE4C',a:.95,glow:1});}
-    render(cx,cam,it);
-    const L=(p,txt,c,al)=>{const P=cam.p(p);cx.font='600 '+(mob?'15px ':'17px ')+getComputedStyle(document.body).fontFamily;cx.textAlign=al||'center';cx.textBaseline='middle';cx.lineWidth=4;cx.strokeStyle='rgba(8,21,33,.85)';cx.strokeText(txt,P[0],P[1]);cx.fillStyle=c;cx.fillText(txt,P[0],P[1]);};
-    L([0,UY+HH+.22,0],'ступень 1',st<=2?'#8EDCF2':'#9DB3C2');L([-.75,LY+HH*.5,0],'ступень 2',st>=4?'#8EDCF2':'#9DB3C2','right');
-    L([1.55,-1.05,0],'концентрат','#F2C36B');L([-1.55,-1.05,0],'чистая вода','#BDEFFF');
   });
 })();
 
