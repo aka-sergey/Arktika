@@ -4,7 +4,7 @@
   const FMT = { int: '#,##0', money: '#,##0', pct: '0%', pct1: '0.0%', dec1: '0.0', dec2: '0.00', dec3: '0.000', month: '0', opt: '0', txt: '@' };
   const C = { pri: 'FF00533E', inp: 'FFFFF2CC', tot: 'FFE2EFDA', grey: 'FF6B7770', line: 'FFB7C9C0', err: 'FFF8D7DA', white: 'FFFFFFFF' };
   function build(ExcelJS, s, res, journal, summary) {
-    const S = g.Sim, Meta = g.Meta, N = S.N, p = s.p;
+    const S = Object.assign({}, g.Sim, res.calendar), Meta = g.Meta, N = S.N, p = s.p;
     const wb = new ExcelJS.Workbook(); wb.creator = 'АРКТИКА — бизнес-игра'; wb.calcProperties.fullCalcOnLoad = true;
     const fill = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: c } });
     const put = (ws, addr, v, o) => { o = o || {}; const c = ws.getCell(addr);
@@ -42,7 +42,7 @@
     // Вложения: A статья, B резерв, C сумма, D месяц, E день
     const wsC = wb.addWorksheet('Вложения', { views: [{ showGridLines: false, state: 'frozen', ySplit: 4 }] });
     put(wsC, 'A1', 'Вложения в основные средства — сумма и месяц оплаты', { bold: true, size: 14, color: C.pri });
-    put(wsC, 'A2', '«Резерв» = Да: на строку начисляется резерв на непредвиденное. День оплаты нужен только для подневного графика в игре.', { kind: 'note' });
+    put(wsC, 'A2', '«Резерв» = Да: на строку начисляется резерв на непредвиденное. День оплаты влияет на минимальный остаток и план взносов.', { kind: 'note' });
     ['Статья', 'Резерв?', 'Сумма, ₽', 'Месяц №', 'День', 'Категория'].forEach((t, k) => put(wsC, L(k + 1) + 4, t, { kind: 'head' }));
     const c0 = 5, c1 = c0 + s.capex.length + SP - 1;
     for (let r = c0; r <= c1; r++) { const e = s.capex[r - c0];
@@ -89,7 +89,7 @@
     const C0 = 5, col = i => L(C0 + i - 1), CF = col(1), CL = col(N);
     ws.getColumn(1).width = 2; ws.getColumn(2).width = 58; ws.getColumn(3).width = 12; ws.getColumn(4).width = 16; for (let i = 1; i <= N; i++) ws.getColumn(C0 + i - 1).width = 12;
     put(ws, 'B1', 'АРКТИКА · завод воды, Иваново — сценарий «' + s.name + '»', { bold: true, size: 16, color: C.pri });
-    put(ws, 'B2', 'Выгружено из бизнес-игры. Жёлтое — ввод, белое — формулы. Списки людей, вложений, установок и плана продаж — на соседних листах. Месяц 1 = ноябрь 2026, расчёт на ' + N + ' месяцев — по ' + S.MONTHS[N - 1].label + '.', { kind: 'note' });
+    put(ws, 'B2', 'Выгружено из бизнес-игры. Жёлтое — ввод, белое — формулы. Списки людей, вложений, установок и плана продаж — на соседних листах. Месяц 1 = ' + S.MONTHS[0].label + ', расчёт на ' + N + ' месяцев — по ' + S.MONTHS[N - 1].label + '.', { kind: 'note' });
     const P = {}; let r = 4;
     const param = (key, label, unit, val, fmt, hint, calc) => { put(ws, 'B' + r, label); put(ws, 'C' + r, unit, { kind: 'note', h: 'center' }); put(ws, 'D' + r, val, { fmt, kind: calc ? null : 'input' }); if (hint) put(ws, 'E' + r, hint, { kind: 'note' }); P[key] = '$D$' + r; r++; };
     Meta.groups.filter(gr => !gr.screen).forEach(gr => {
@@ -269,12 +269,42 @@
     row('contrib', 'Инвестор уже внёс — факт (вписывайте сюда)', '₽', (i) => +s.contrib[i] || 0, 'money', 'input');
     row('fixed', 'Постоянные расходы месяца (персонал, аренда, обслуживание, прочие)', '₽', (i, c) => `=${X(c, 'staff')}+${X(c, 'rent')}+${X(c, 'maint')}+${X(c, 'other')}`);
     row('reserve', 'Неснижаемый остаток', '₽', (i, c) => `=${P.reserve_m}*${X(c, 'fixed')}`, 'money', null, null);
+    // Служебные строки для каждого дня. На последний день относим и платежи за 29–31-е в коротких месяцах.
+    const firstHelper = r;
+    for (let day = 1; day <= 31; day++) {
+      row('daily' + day, 'Поток к концу дня ' + day, '₽', (i,c) => {
+        const nd = S.MONTHS[i-1].nd, t = Math.min(nd, day), x = key => X(c,key);
+        let f = '=(' + x('receipts')+'-'+x('opex')+'+'+x('staff')+'+'+x('rent')+'+'+x('wc_use')+')*'+t+'/'+nd+'-'+x('rent');
+        f += t === nd ? '-'+x('capex_sched') : '-SUMIFS('+V('C')+','+V('D')+','+M(c)+','+V('E')+',"<='+t+'")';
+        if (t >= 10) f += '-'+x('staff')+'/2-'+x('new_pay');
+        if (t >= 15) f += '-'+x('wc_pay');
+        if (t >= 20) f += '-'+x('contingency');
+        if (t >= 25) f += '-'+x('staff')+'/2';
+        if (t >= 28) f += '-'+x('vat')+'+'+x('vat_in')+'-'+x('usn');
+        return f;
+      }, 'money', null, null);
+    }
+    for (let j = firstHelper; j < r; j++) ws.getRow(j).hidden = true;
+    row('required', 'Нужно на начало месяца с учётом дневного резерва', '₽', (i,c) =>
+      '=MAX(0,'+X(c,'reserve')+'-MIN('+X(c,'daily1')+':'+X(c,'daily31')+')-'+X(c,'contrib')+')', 'money', null, 'MAX');
+    row('keep', 'Подушка и обязательства на три месяца вперёд', '₽', (i,c) => {
+      let f = '=MAX(MAX('+P.payout_keep+','+P.reserve_m+')*'+X(c,'fixed'), offset = '';
+      for (let j=i+1; j<=Math.min(N,i+3); j++) {
+        f += ','+X(col(j),'required')+offset;
+        offset += '-'+X(col(j),'cf')+'-'+X(col(j),'contrib');
+      }
+      return f+')';
+    }, 'money', null, 'MAX');
+    row('full', 'Завод достиг полной мощности', '', (i,c,pc) =>
+      '=IF(OR('+(pc ? X(pc,'full')+'=1' : 'FALSE')+',AND('+X(c,'prod_l')+'>0,'+X(c,'cap_l')+'=MAX('+CF+R.cap_l+':'+CL+R.cap_l+'),OR('+X(c,'prod_l')+'>=0.999*'+X(c,'cap_l')+','+X(c,'line_util')+'>=0.999))),1,0)', 'int', null, 'MAX');
     R.cash = r + 2;
-    row('need', 'ИНВЕСТОР ВНОСИТ В ЭТОМ МЕСЯЦЕ — ПЛАН (Итого = сколько ещё внести)', '₽', (i, c, pc) => `=MAX(0,${X(c, 'reserve')}-(${pc ? pc + R.cash : 0}+${X(c, 'cf')}+${X(c, 'contrib')}))`, 'money', 'total');
-    row('payout', 'Возврат инвестору (свободные деньги сверх подушки)', '₽', (i, c, pc) => `=IF(AND(${P.payout_on}=1,${X(c, 'need')}=0,${X(c, 'contrib')}=0,${M(c)}>${P.start_m}),MAX(0,${pc ? pc + R.cash : 0}+${X(c, 'cf')}+${X(c, 'contrib')}+${X(c, 'need')}-MAX(${P.payout_keep},${P.reserve_m})*${X(c, 'fixed')}),0)`);
+    row('need', 'ИНВЕСТОР ВНОСИТ В ЭТОМ МЕСЯЦЕ — ПЛАН', '₽', (i,c,pc) =>
+      '=MAX(0,ROUND('+X(c,'required')+'-'+(pc ? X(pc,'cash') : 0)+',6))', 'money','total');
+    row('payout', 'Возврат инвестору после выхода на мощность', '₽', (i,c,pc) =>
+      '=IF(AND('+P.payout_on+'=1,'+X(c,'full')+'=1,'+X(c,'need')+'=0,'+X(c,'contrib')+'=0),MAX(0,'+(pc ? X(pc,'cash') : 0)+'+'+X(c,'cf')+'-'+X(c,'keep')+'),0)');
     row('cash', 'ДЕНЬГИ НА СЧЁТЕ на конец месяца', '₽', (i, c, pc) => `=${pc ? pc + R.cash : 0}+${X(c, 'cf')}+${X(c, 'contrib')}+${X(c, 'need')}-${X(c, 'payout')}`, 'money', 'total', 'LAST');
     row('inv_cum', 'Внесено инвестором накопленно (факт + план)', '₽', (i, c) => `=SUM($${CF}${R.contrib}:${c}${R.contrib})+SUM($${CF}${R.need}:${c}${R.need})`, 'money', null, 'LAST');
-    row('pb_flag', 'Окупились: накопленный поток впервые ≥ 0 (служебная)', '', (i, c, pc) => pc ? `=IF(AND(${X(c, 'cum_cf')}>=0,${X(pc, 'cum_cf')}<0),1,0)` : '=0', '0', null, null);
+    row('pb_flag', 'Окупились: накопленный поток устойчиво ≥ 0 (служебная)', '', (i, c, pc) => pc ? `=IF(AND(MIN(${X(c, 'cum_cf')}:${CL}${R.cum_cf})>=0,${X(pc, 'cum_cf')}<0),1,0)` : '=0', '0', null, null);
     row('eb_flag', 'EBITDA впервые > 0 (служебная)', '', (i, c, pc) => `=IF(AND(${X(c, 'ebitda')}>0,${X(c, 'rev')}>0,${pc ? X(pc, 'ebitda') + '<=0' : 'TRUE'}),1,0)`, '0', null, null);
     r++;
     const TEND = r;

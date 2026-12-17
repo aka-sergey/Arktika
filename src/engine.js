@@ -1,7 +1,10 @@
 /* ===== РАСЧЁТНОЕ ЯДРО: сценарий -> помесячный расчёт (как в Excel) + подневная раскладка ===== */
 (function (g) {
-  const N = 60, Y0 = 2026, M0 = 10; // горизонт расчёта — 5 лет: ноя 2026 — окт 2031
+  const N = 60, DEFAULT_START = '2027-02-01';
   const MON = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  function calendar(value) {
+  const start = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])-01$/.test(value) ? value : DEFAULT_START;
+  const Y0 = +start.slice(0,4), M0 = +start.slice(5,7) - 1;
   const MONTHS = [];
   { let d0 = 0;
     for (let i = 1; i <= N; i++) {
@@ -12,11 +15,14 @@
   const DAYS = MONTHS[N - 1].d0 + MONTHS[N - 1].nd;
   const dayOf = (i, dom) => { const mm = MONTHS[i - 1]; return mm.d0 + Math.min(Math.max(1, dom), mm.nd) - 1; };
   const dateOf = (day) => { let k = 0; while (k < N - 1 && MONTHS[k + 1].d0 <= day) k++; const mm = MONTHS[k]; return { i: mm.i, dom: day - mm.d0 + 1, y: mm.y, m: mm.m, text: (day - mm.d0 + 1) + ' ' + MON[mm.m] + ' ' + mm.y }; };
+  return { start, MONTHS, DAYS, dayOf, dateOf };
+  }
+  const { MONTHS, DAYS, dayOf, dateOf } = calendar();
   let uid = 1; const id = () => 'x' + (uid++);
 
   function defaults() {
     return {
-      name: 'База', h: N, // h — горизонт, на котором сценарий создан (старые, на 26 месяцев, переводятся при открытии)
+      projectStart: DEFAULT_START, name: 'База', h: N, // h — горизонт, на котором сценарий создан (старые, на 26 месяцев, переводятся при открытии)
       p: {
         k_use: 0.95, days: 30, lead: 2,
         bph: 1000, hours: 8, shifts: 1, wdays: 21, eff: 0.85,
@@ -154,6 +160,8 @@
     return (lo + hi) / 2;
   }
   function sim(s) {
+    // Собственный календарь для каждого сценария, в том числе при сравнении.
+    const cal = calendar(s.projectStart), { MONTHS, DAYS, dayOf, dateOf } = cal;
     const p = s.p, pr = prices(p), bpl = pr.bpl;
     const Z = () => new Array(N).fill(0);
     const keys = ['startL', 'pallets', 'newL', 'cap_l', 'plan_l', 'prod_l', 'sold_l', 'fg_l', 'lost_l', 'line_util', 'b03', 'b05', 'b07', 'b10', 'bottles', 'prod_b', 'use_pcs',
@@ -277,10 +285,6 @@
       m.cf[k] = m.receipts[k] - m.opex[k] - m.vat[k] + m.vat_in[k] - m.usn[k] - m.capex[k] - m.wc[k]; cum += m.cf[k]; m.cum_cf[k] = cum;
       m.fixed[k] = m.staff[k] + m.rent[k] + m.maint[k] + m.other[k]; m.reserve[k] = p.reserve_m * m.fixed[k];
       m.contrib[k] = +s.contrib[i] || 0;
-      m.need[k] = Math.max(0, m.reserve[k] - (cash + m.cf[k] + m.contrib[k]));
-      const pre = cash + m.cf[k] + m.contrib[k] + m.need[k];
-      m.payout[k] = (p.payout_on && m.need[k] === 0 && m.contrib[k] === 0 && i > p.start_m) ? Math.max(0, pre - Math.max(p.payout_keep, p.reserve_m) * m.fixed[k]) : 0;
-      cash = pre - m.payout[k]; m.cash[k] = cash; inv += m.contrib[k] + m.need[k]; m.inv_cum[k] = inv;
     }
     // --- 4. по дням: деньги, склад
     const d = { cash: new Float64Array(DAYS), fg: new Float64Array(DAYS), out: new Float64Array(DAYS), inn: new Float64Array(DAYS) };
@@ -289,8 +293,6 @@
     const add = (day, amt, kind, label, ref) => { flow[day] += amt; if (kind) ev.push({ day, amt, kind, label, ref }); };
     for (let i = 1; i <= N; i++) {
       const k = i - 1, mm = MONTHS[k], ic = idxc(i);
-      if (m.contrib[k] + m.need[k] > 0) add(dayOf(i, 1), m.contrib[k] + m.need[k], 'invest', 'Взнос инвестора');
-      if (m.payout[k] > 0) add(dayOf(i, 31), -m.payout[k], 'payout', 'Возврат инвестору');
       if (m.staff[k]) { add(dayOf(i, 10), -m.staff[k] / 2, 'pay', 'Зарплата и взносы (1-я половина)'); add(dayOf(i, 25), -m.staff[k] / 2, 'pay', 'Зарплата и взносы (2-я половина)'); }
       if (m.rent[k]) add(dayOf(i, 1), -m.rent[k], 'pay', 'Аренда');
       if (m.vat[k] - m.vat_in[k] + m.usn[k]) add(dayOf(i, 28), -(m.vat[k] - m.vat_in[k] + m.usn[k]), 'pay', 'Налоги');
@@ -305,6 +307,38 @@
       for (let x = 0; x < mm.nd; x++) flow[mm.d0 + x] += even;
       for (let x = 0; x < mm.nd; x++) { d.inn[mm.d0 + x] += m.receipts[k] / mm.nd; }
     }
+    // Сначала планируем платежи без инвестора. Взнос 1-го покрывает худший день.
+    const required = MONTHS.map((mm, k) => {
+      let net = 0, low = Infinity;
+      for (let x = mm.d0; x < mm.d0 + mm.nd; x++) {
+        net += flow[x]; low = Math.min(low, net);
+      }
+      return Math.max(0, m.reserve[k] - low - m.contrib[k]);
+    });
+    // Допуск 0,1% на округление литров. Линия и водоподготовка ограничивают выпуск.
+    const peakL = Math.max(...m.cap_l);
+    const fullM = m.cap_l.findIndex((v,k) => v > 0 && v === peakL && m.prod_l[k] > 0 &&
+      (m.prod_l[k] >= peakL * 0.999 || (lineCapB > 0 && m.prod_b[k] >= lineCapB * 0.999))) + 1;
+    const paidCum = Z();
+    for (let k = 0; k < N; k++) {
+      const i = k + 1;
+      m.need[k] = Math.max(0, required[k] - cash);
+      if (m.need[k] < 1e-6) m.need[k] = 0;
+      const funding = m.need[k] + m.contrib[k];
+      const pre = cash + funding + m.cf[k];
+      let keep = Math.max(p.payout_keep, p.reserve_m) * m.fixed[k], ahead = 0;
+      for (let j = k + 1; j <= Math.min(k + 3, N - 1); j++) {
+        keep = Math.max(keep, required[j] - ahead);
+        ahead += m.cf[j] + m.contrib[j];
+      }
+      if (p.payout_on && fullM && i >= fullM && funding === 0)
+        m.payout[k] = Math.max(0, pre - keep);
+      if (funding) add(dayOf(i, 1), funding, 'invest', 'Взнос инвестора');
+      if (m.payout[k]) add(dayOf(i, 31), -m.payout[k], 'payout', 'Возврат инвестору');
+      cash = pre - m.payout[k]; inv += funding; paidCum[k] = (paidCum[k-1] || 0) + m.payout[k];
+      m.cash[k] = cash; m.inv_cum[k] = inv;
+    }
+    ev.sort((a,b) => a.day - b.day);
     { let c = 0; for (let x = 0; x < DAYS; x++) { c += flow[x]; d.cash[x] = c; } }
     for (let i = 1; i <= N; i++) { const k = i - 1, mm = MONTHS[k], f0 = k ? m.fg_l[k - 1] : 0; for (let x = 0; x < mm.nd; x++) d.fg[mm.d0 + x] = (f0 + (m.fg_l[k] - f0) * (x + 1) / mm.nd) * bpl; }
     if (MX) for (let i = 1; i <= N; i++) { const k = i - 1, mm = MONTHS[k], a0 = k ? m.fg1_l[k - 1] : 0, b0 = k ? m.fg2_l[k - 1] : 0; for (let x = 0; x < mm.nd; x++) { const z = (x + 1) / mm.nd; d.fg[mm.d0 + x] = (a0 + (m.fg1_l[k] - a0) * z) * bpl + (b0 + (m.fg2_l[k] - b0) * z) * bpl2; } }
@@ -322,7 +356,7 @@
     // --- 5. итоги и тревоги
     const firstIdx = (f) => { for (let k = 0; k < N; k++) if (f(k)) return k + 1; return 0; };
     const ebitdaM = firstIdx(k => m.ebitda[k] > 0 && m.rev[k] > 0 && (k === 0 || m.ebitda[k - 1] <= 0));
-    const paybackM = firstIdx(k => k > 0 && m.cum_cf[k] >= 0 && m.cum_cf[k - 1] < 0);
+    const paybackM = firstIdx(k => k > 0 && m.cum_cf[k - 1] < 0 && m.cum_cf.slice(k).every(x => x >= 0));
     const avg12 = m.cf.slice(-12).reduce((a, b) => a + b, 0) / 12;
     const paybackEst = paybackM || (avg12 > 0 ? N + Math.ceil(-m.cum_cf[N - 1] / avg12) : 0);
     const sum = a => a.reduce((x, y) => x + y, 0), sumY = (a, y) => a.reduce((x, v, k) => x + (MONTHS[k].y === y ? v : 0), 0);
@@ -335,6 +369,8 @@
     years.forEach(y => { y.ebm = y.rev > 0 ? y.ebitda / y.rev : 0; });
     const revTotal = sum(m.rev_net), ebitdaTotal = sum(m.ebitda);
     const k = {
+      projectStart: cal.start, fullM, firstPayoutM: firstIdx(j => m.payout[j] > 0.005),
+      investorM: inv > 0 ? firstIdx(j => paidCum[j] >= inv - 0.005) : 0,
       invest, peak: -Math.min(0, Math.min.apply(null, m.cum_cf)), ebitdaM, paybackM, paybackEst, minCash, minCashDay,
       irr: irrM === null ? null : Math.pow(1 + irrM, 12) - 1, irrM, avg12, years, revTotal, ebitdaTotal, profitTotal: sum(m.profit), ebm: revTotal > 0 ? ebitdaTotal / revTotal : 0,
       lastInvM: (() => { let r = 0; for (let q = 0; q < N; q++) if (m.need[q] + m.contrib[q] > 0) r = q + 1; return r; })(),
@@ -355,7 +391,7 @@
     if (k.vat7M) al.push({ lvl: 'warn', day: dayOf(k.vat7M, 1), text: 'С ' + MONTHS[k.vat7M - 1].label + ' НДС ' + pcT(p.vat7_rate) + ' вместо ' + pcT(p.vat_rate) + ': доход за год выше ' + Math.round(p.vat7_thr / 1e6) + ' млн ₽. Это учтено в расчёте' });
     if (k.osnM) al.push({ lvl: 'warn', day: dayOf(k.osnM, 1), text: 'С ' + MONTHS[k.osnM - 1].label + ' доход за год выше лимита УСН (' + Math.round(p.usn_lim / 1e6) + ' млн ₽): дальше налоги считаются по общему режиму — НДС ' + pcT(p.osn_vat) + ' с вычетом входящего и налог на прибыль ' + pcT(p.osn_tax) });
     s.capex.forEach(c => { if (!(c.month >= 1 && c.month <= N)) al.push({ lvl: 'err', day: 0, text: 'Вложение «' + c.name + '»: месяц оплаты вне периода' }); });
-    return { m, d, ev, arrivals, ord, stockEnd, useBy, cnt, k, alerts: al, prices: pr };
+    return { calendar: cal, m, d, ev, arrivals, ord, stockEnd, useBy, cnt, k, alerts: al, prices: pr };
   }
   /* На что ушли деньги инвестора: вложения и операционные расходы за срок, пока он вносит деньги (по месяц последнего взноса).
      Тождество: взносы = вложения + (расходы и налоги − поступления) + остаток на счёте + возвращено инвестору. */
@@ -486,5 +522,5 @@
       out[f.key] = x1 > 0 ? x1 : null; });
     return out;
   }
-  g.Sim = { stressZeroRR, stress, stressDefaults, stressScn, stressNet, stressLimits, stressLevel, stressZero, SGB, unit, unitPeriods, depr, skus, mixOn, investSplit, CAP_MAIN, N, MONTHS, DAYS, MON, dayOf, dateOf, defaults, sim, prices, pallet, PACK, id, matOn, tara, irrOf, idxC, idxP, FMT, shOf };
+  g.Sim = { calendar, DEFAULT_START, stressZeroRR, stress, stressDefaults, stressScn, stressNet, stressLimits, stressLevel, stressZero, SGB, unit, unitPeriods, depr, skus, mixOn, investSplit, CAP_MAIN, N, MONTHS, DAYS, MON, dayOf, dateOf, defaults, sim, prices, pallet, PACK, id, matOn, tara, irrOf, idxC, idxP, FMT, shOf };
 })(typeof window !== 'undefined' ? window : globalThis);

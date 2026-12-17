@@ -122,7 +122,7 @@
     /* 5. Деньги на счёте и взносы */
     slide('Деньги на счёте и взносы инвестора', 'Инвестор вносит ровно столько, чтобы на счёте оставался неснижаемый остаток');
     stats([['Вносит инвестор', mln(k.invest), k.lastInv ? 'последний взнос — ' + k.lastInv : 'взносы не нужны'], ['Минимум на счёте', mln(k.minCash), k.minCashDate, k.minCash < 0 ? C.red : C.ink],
-      ['Деньги на счёте в конце', mln(k.cashEnd), mm[n - 1].label], ['Возвращено инвестору', mln(k.payout), k.payout > 0 ? 'за 5 лет' : 'возврат в модели выключен']], MX, 96, W - 2 * MX, 72);
+      ['Деньги на счёте в конце', mln(k.cashEnd), mm[n - 1].label], ['Возвращено инвестору', mln(k.payout), k.payout > 0 ? 'за 5 лет' : 'нет выплат за период']], MX, 96, W - 2 * MX, 72);
     chart(MX, 182, W - 2 * MX, 314, { n, months: mm, bars: [], lines: [{ name: 'Внесено инвестором накопленно', data: d.s.invCum, color: C.red }, { name: 'Деньги на счёте на конец месяца', data: d.s.cash, color: C.blue }] });
 
     /* 6. Выручка, расходы, EBITDA */
@@ -131,7 +131,7 @@
     chart(MX, 182, W - 2 * MX, 314, { n, months: mm, bars: [{ name: 'EBITDA', data: d.s.ebitda, color: C.green2, neg: '#E8A2AD' }], lines: [{ name: 'Выручка без НДС', data: d.s.rev, color: C.brand }, { name: 'Операционные расходы', data: d.s.opex, color: C.red }] });
 
     /* 7. По годам */
-    slide('По годам', '2026 год — два месяца (ноябрь и декабрь), 2031 — десять (по октябрь)');
+    slide('По годам', d.period + ' · 60 месяцев');
     { const sg = v => mln(v), yr = d.years, rows = yr.map(y => ({ c: [String(y[0]) + (k.pbYear === y[0] ? '  — окупаемость' : ''), String(y[1]), sg(y[2]), sg(y[3]), y[2] > 0 ? pct(y[4]) : '—', sg(y[5]), sg(y[6]), sg(y[7])], bold: true, kind: k.pbYear === y[0] ? 'hl' : '' }));
       rows.push({ c: ['Итого', String(n), sg(k.rev), sg(k.ebitda), pct(k.ebm), sg(k.profit), sg(k.cumEnd), sg(k.cumEnd)], kind: 'total' });
       const yEnd = table(MX, 96, [{ t: 'Год', w: 150 }, { t: 'Месяцев', w: 70, a: 'r' }, { t: 'Выручка без НДС', w: 122, a: 'r' }, { t: 'EBITDA', w: 110, a: 'r' }, { t: 'Маржа', w: 70, a: 'r' }, { t: 'Прибыль после налогов', w: 132, a: 'r' }, { t: 'Денежный поток', w: 106, a: 'r' }, { t: 'Накопленный поток', w: 104, a: 'r' }], rows, { rh: 22, size: 10.5 });

@@ -1,6 +1,13 @@
 /* ===== ЭКРАН ИГРЫ ===== */
 (function () {
-  const S = window.Sim, Meta = window.Meta, N = S.N, MONTHS = S.MONTHS, DAYS = S.DAYS;
+  const S = window.Sim, Meta = window.Meta, N = S.N;
+  let MONTHS = S.MONTHS, DAYS = S.DAYS, ENDL = MONTHS[N-1].label;
+  function current() {
+    const result = S.sim(st.s);
+    ({ MONTHS, DAYS } = result.calendar);
+    ENDL = MONTHS[N-1].label;
+    return result;
+  }
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -10,8 +17,8 @@
   const trim = (v, d) => String(+(+v).toFixed(d)).replace('.', ',');
   const show = (v, f) => v == null || v === '' ? '' : f === 'pct' ? trim(v * 100, 2) : f === 'pct1' ? trim(v * 100, 3) : (f === 'money' || f === 'int') ? nf0.format(v) : f === 'dec1' ? trim(v, 2) : f === 'dec2' ? trim(v, 3) : f === 'dec3' ? trim(v, 4) : String(v);
   const parse = (t, f) => { let x = parseFloat(String(t).replace(/[\s  ₽%]/g, '').replace(',', '.')); if (!isFinite(x)) return null; if (f === 'pct' || f === 'pct1') x /= 100; if (f === 'int' || f === 'month') x = Math.round(x); return x; };
-  const mLabel = i => i >= 1 && i <= N ? MONTHS[i - 1].label : (() => { const d = new Date(Date.UTC(2026, 10 + i - 1, 1)); return S.MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); })();
-  const ENDL = MONTHS[N - 1].label, ord = n => n + '-м'; // последний месяц расчёта («окт 2031») и «на 37-м месяце»
+  const mLabel = i => i >= 1 && i <= N ? MONTHS[i - 1].label : (() => { const d = new Date(Date.UTC(MONTHS[0].y, MONTHS[0].m + i - 1, 1)); return S.MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); })();
+  const ord = n => n + '-м';
   const disp = (v, f) => f === 'month' ? mLabel(v) : (f === 'pct' || f === 'pct1') ? show(v, f) + ' %' : f === 'money' ? rub(v) : f === 'bool' ? (v ? 'да' : 'нет') : f === 'group' ? (v === 'office' ? 'офис' : 'производство') : show(v, f);
   const newId = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -26,6 +33,25 @@
   /* ---------- состояние ---------- */
   const LS = 'vodaGame.v1', BASE_S = S.defaults(), BASE = S.sim(BASE_S);
   let st = { s: clone(BASE_S), journal: [], saved: {}, best: null, tab: 'charts', zoom: 'm', lev: {} }, undo = [];
+  // В старом сценарии 150+50 перед февралем были три пустых месяца.
+  // Сдвигаем только прежний вариант с этим префиксом и без более ранних обязательств.
+  function migrateCalendar(s) {
+    if (s.projectStart) { s.projectStart = S.calendar(s.projectStart).start; return; }
+    s.projectStart = s.name === 'База' ? S.DEFAULT_START : '2026-11-01';
+    if (!s.utypes.some(t => t.pilot && +t.start === 150 && +t.l === 30) ||
+        +s.p.other_start !== 4 || +s.p.start_m !== 8 ||
+        s.staff.some(t => t.from < 4) || s.capex.some(t => t.month < 4) ||
+        s.plan.some(t => t.month < 4) || s.batches.some(t => t.month - s.p.lead < 4) ||
+        Object.keys(s.contrib).some(i => i < 4 && +s.contrib[i])) return;
+    s.projectStart = S.DEFAULT_START;
+    s.salesChannels ||= ['Онлайн','Рестораны','Азбука Вкуса'];
+    const shift = (obj, key) => { if (+obj[key] > 0) obj[key] = Math.max(1, obj[key] - 3); };
+    for (const key of ['start_m','rent_start','maint_start','other_start','mkt_start','pilots_m','pet_m','idx_m']) shift(s.p,key);
+    for (const item of [...s.capex,...s.plan,...s.batches]) shift(item,'month');
+    for (const t of s.staff) { shift(t,'from'); if (t.to < N) shift(t,'to'); }
+    for (const t of s.mats) { shift(t,'first'); shift(t,'arrive1'); }
+    s.contrib = Object.fromEntries(Object.entries(s.contrib).filter(([i]) => i > 3).map(([i,v]) => [i-3,v]));
+  }
   function migrate(s) { // сценарии, сохранённые прежней версией игры, приводим к новой структуре
     const old = s.p || {};
     if (!s.utypes) { s.utypes = clone(BASE_S.utypes); if (old.units0 != null) s.utypes[0].start = old.units0; if (old.l_unit) s.utypes[0].l = old.l_unit; if (old.unit_price) s.utypes[0].price = old.unit_price;
@@ -47,13 +73,14 @@
     if (big >= 0) { const det = BASE_S.capex.filter(c => ['Ремонт', 'Вспомогательное оборудование цеха', 'Техника и мебель', 'Разрешения и бренд'].includes(c.cat) || /Спецодежда|Бренд-стойки|преформы у литейщика/.test(c.name)).map(c => Object.assign(clone(c), { id: newId() })); s.capex.splice(big, 1, ...det); }
     if (s.h !== N) { if (!s.h) s.staff.forEach(e => { if (e.to >= 26) e.to = N; }); s.h = N; } // прежний горизонт был 26 месяцев: «работает до конца» остаётся «до конца»
     s.capex.forEach(c => { if (!c.cat) { const b = BASE_S.capex.find(z => z.name === c.name); c.cat = b ? b.cat : /Лини/.test(c.name) ? 'Линии розлива' : /Установк/.test(c.name) ? 'Установки очистки' : /Пресс-форма/.test(c.name) ? 'Пресс-формы' : 'Прочее'; } });
+    migrateCalendar(s);
     return s;
   }
   try { const o = JSON.parse(localStorage.getItem(LS) || 'null'); if (o && o.s && o.s.p && o.s.staff && o.s.capex && o.s.mats) { Object.assign(st, o); migrate(st.s); Object.keys(st.saved || {}).forEach(n => migrate(st.saved[n])); } } catch (e) { st.s = clone(BASE_S); }
   /* По умолчанию открывается общий сценарий с этим названием (из scenarios.json). «Свежий» посетитель — тот, у кого на экране нетронутая встроенная база и нет ссылки на сценарий */
   const defShared = () => Object.keys(shared)[0] || ''; // общий сценарий по умолчанию — первый в списке
-  let fresh = st.s.name === 'База' && !(st.journal || []).length && JSON.stringify(st.s.p) === JSON.stringify(BASE_S.p) && st.s.capex.length === BASE_S.capex.length && st.s.staff.length === BASE_S.staff.length && !/^#(s|id)=/.test(location.hash || '');
-  let res = S.sim(st.s);
+  let fresh = st.s.projectStart === S.DEFAULT_START && st.s.name === 'База' && !(st.journal || []).length && JSON.stringify(st.s.p) === JSON.stringify(BASE_S.p) && st.s.capex.length === BASE_S.capex.length && st.s.staff.length === BASE_S.staff.length && !/^#(s|id)=/.test(location.hash || '');
+  let res = current();
   /* что раскрыто на экране — хранится отдельно от сценариев */
   const UKEY = 'vodaGame.ui'; let ui = { mat: false, staff: false, miss: false, hint: false, last: {} };
   try { Object.assign(ui, JSON.parse(localStorage.getItem(UKEY) || '{}')); if (!ui.last || typeof ui.last !== 'object') ui.last = {}; } catch (e) { }
@@ -61,7 +88,7 @@
   const persist = () => { try { localStorage.setItem(LS, JSON.stringify({ s: st.s, journal: st.journal.slice(0, 200), saved: st.saved, best: st.best, tab: st.tab, zoom: st.zoom, lev: st.lev })); } catch (e) { } };
   function act(text, fn) {
     const before = res.k; undo.push(JSON.stringify({ s: st.s, journal: st.journal })); if (undo.length > 60) undo.shift();
-    fn(st.s); res = S.sim(st.s); mv = { t: Date.now(), from: before };
+    fn(st.s); res = current(); mv = { t: Date.now(), from: before };
     st.journal.unshift({ t: stamp(), text, dInv: res.k.invest - before.invest, dPb: (res.k.paybackEst && before.paybackEst) ? res.k.paybackEst - before.paybackEst : 0, pbNow: res.k.paybackEst, pbWas: before.paybackEst });
     afterChange();
   }
@@ -87,8 +114,13 @@
   const unb64 = t => { const s = atob(t), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
   const scnFile = map => JSON.stringify({ version: 1, updated: new Date().toISOString(), scenarios: map }, null, 1);
   function readScnFile(j) { const out = {}; const src = j && j.scenarios ? j.scenarios : {}; Object.keys(src).forEach(n => { const s = src[n]; if (s && s.p && s.staff && s.capex && s.mats) { try { out[n] = migrate(clone(s)); out[n].name = n; } catch (e) { } } }); return out; }
-  function loadShared() { fetch('scenarios.json?t=' + Date.now()).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; shared = readScnFile(j); sharedAt = j.updated || '';
-      const dn = defShared(); if (fresh && dn) { fresh = false; st.s = migrate(clone(shared[dn])); st.s.name = dn; st.journal = []; undo = []; res = S.sim(st.s); afterChange(); return; }
+  function loadShared() {
+    const embedded = $('shared-snapshot');
+    const fallback = () => embedded ? JSON.parse(embedded.textContent) : null;
+    const source = location.protocol === 'file:' ? Promise.resolve(fallback()) :
+      fetch('scenarios.json?t=' + Date.now()).then(r => r.ok ? r.json() : fallback()).catch(fallback);
+    source.then(j => { if (!j) return; shared = readScnFile(j); sharedAt = j.updated || '';
+      const dn = defShared(); if (fresh && dn) { fresh = false; st.s = migrate(clone(shared[dn])); st.s.name = dn; st.journal = []; undo = []; res = current(); afterChange(); return; }
       fresh = false; renderHeader(); if (st.tab === 'scn') renderTabs(); }).catch(() => { fresh = false; }); }
   async function publish(map, msg) { // запись scenarios.json в репозиторий через GitHub API; токен хранится только в браузере владельца
     const tok = getTok(); if (!tok) { toast('Сначала вставьте токен GitHub в поле ниже и нажмите «Запомнить»'); return false; }
@@ -105,7 +137,7 @@
   function loadRemote(then) { if (IN_CLAUDE || location.protocol === 'file:') return;
     fetch(API, { headers: { accept: 'application/json' } }).then(r => (r.ok && /json/.test(r.headers.get('content-type') || '')) ? r.json() : null).then(j => { if (!j || !j.ok) return; remote = { on: true, needCode: !!j.needCode, canHide: !!j.canHide, items: j.items || [] }; renderHeader(); if (st.tab === 'scn') renderTabs(); if (then) then(); }).catch(() => { }); }
   function openWeb(id) { fetch(API + '?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).then(j => { if (!(j && j.scenario && j.scenario.p)) { toast('Этот сценарий не найден на сайте'); return; }
-    undo.push(JSON.stringify({ s: st.s, journal: st.journal })); st.s = migrate(j.scenario); st.s.web = id; st.journal = []; res = S.sim(st.s); afterChange(); toast('Открыт сценарий с сайта: «' + st.s.name + '»'); }).catch(() => toast('Нет связи с сайтом')); }
+    undo.push(JSON.stringify({ s: st.s, journal: st.journal })); st.s = migrate(j.scenario); st.s.web = id; st.journal = []; res = current(); afterChange(); toast('Открыт сценарий с сайта: «' + st.s.name + '»'); }).catch(() => toast('Нет связи с сайтом')); }
   function webPublish(name, code, btn) { if (code) lsSet('vodaGame.team', code); btn.disabled = true;
     const sc = clone(st.s); sc.name = name; delete sc.web;
     fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, author: '', code, scenario: sc, kpi: { invest: res.k.invest, pb: res.k.paybackM, est: res.k.paybackEst, profit28: (res.k.years.find(y => y.y === 2028) || { profit: 0 }).profit } }) })
@@ -121,7 +153,7 @@
   async function saveFile(filename, blob) { // вне Claude — обычное скачивание, внутри — через разрешение на сохранение
     if (!IN_CLAUDE) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return true; }
     const dl = await window.claude.use('downloads'); if (!dl) { toast('Скачивание недоступно в этом окне'); return false; } await dl.save({ filename, data: blob }); return true; }
-  function openFromHash() { const h = location.hash || ''; if (h.indexOf('#id=') === 0) { const id = h.slice(4); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } openWeb(id); return; } if (h.indexOf('#s=') !== 0) return; unpack(h.slice(3)).then(s => { if (!(s && s.p && s.staff && s.capex && s.mats)) throw 0; undo.push(JSON.stringify({ s: st.s, journal: st.journal })); st.s = migrate(s); st.journal = []; res = S.sim(st.s); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } afterChange(); toast('Открыт сценарий из ссылки: «' + st.s.name + '». Чтобы оставить его у себя — «Сохранить сценарий».'); }).catch(() => toast('Ссылка на сценарий повреждена')); }
+  function openFromHash() { const h = location.hash || ''; if (h.indexOf('#id=') === 0) { const id = h.slice(4); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } openWeb(id); return; } if (h.indexOf('#s=') !== 0) return; unpack(h.slice(3)).then(s => { if (!(s && s.p && s.staff && s.capex && s.mats)) throw 0; undo.push(JSON.stringify({ s: st.s, journal: st.journal })); st.s = migrate(s); st.journal = []; res = current(); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } afterChange(); toast('Открыт сценарий из ссылки: «' + st.s.name + '». Чтобы оставить его у себя — «Сохранить сценарий».'); }).catch(() => toast('Ссылка на сценарий повреждена')); }
   const selText = el => { try { const r = document.createRange(); r.selectNodeContents(el); const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(r); } catch (e) { } };
   let toastT = 0; const toast = t => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { e.hidden = true; }, 3600); };
 
@@ -149,7 +181,7 @@
     const tiles = [
       ['Вносит инвестор', fm[0](vals[0]), d(0, false, k.lastInvM ? 'последний взнос — ' + esc(mLabel(k.lastInvM)) : 'взносы не нужны')],
       ['Окупаемость', fm[1](vals[1]), d(0, false, k.paybackM ? 'на ' + ord(k.paybackM) + ' месяце' : k.paybackEst ? 'за пределами 5 лет' : 'проект не выходит в плюс')],
-      ['Минимум на счёте', fm[2](vals[2]), d(k.minCash < 0 ? 1 : 0, false, esc(S.dateOf(k.minCashDay).text))],
+      ['Минимум на счёте', fm[2](vals[2]), d(k.minCash < 0 ? 1 : 0, false, esc(res.calendar.dateOf(k.minCashDay).text))],
       ['Прибыль за 5 лет', fm[3](vals[3]), d(0, false, 'после налогов<br>EBITDA ' + mln(k.ebitdaTotal).replace(/ (?=млн|₽)/g, ' '))]];
     const aM = v => Math.abs(v) >= 950000 ? nf1.format(Math.abs(v) / 1e6) + ' млн ₽' : nf0.format(Math.abs(v) / 1e3) + ' тыс. ₽', sM = v => (v < 0 ? '−' : '+') + aM(v);
     const mA = res.m, sA = arr => arr.reduce((q, v) => q + (v || 0), 0), fM = v => (v < 0 ? '−' : '') + aM(v);
@@ -218,12 +250,12 @@
       g.push(`<line x1="${x}" x2="${x}" y1="${yr ? 0 : 18}" y2="${H}" stroke="var(--line)" stroke-width="${yr ? 1.4 : 0.7}"/>`);
       if (!tight) g.push(`<text x="${+x + 3}" y="13" class="${yr ? 't-ink t-b' : ''}">${st.zoom === 'm' ? mm.short + (yr ? ' ' + String(mm.y).slice(2) : '') : mm.label}</text>`);
       else if (mm.m % 3 === 0) g.push(`<text x="${+x + 3}" y="13" class="${mm.m === 0 ? 't-ink t-b' : ''}">${mm.m === 0 ? mm.y : mm.short}</text>`); });
-    if (st.zoom !== 'm') for (let x = 0; x < DAYS; x++) { const dt = S.dateOf(x); if (st.zoom === 'd') g.push(`<text x="${X(x) + PPD / 2}" y="27" text-anchor="middle" style="font-size:9px">${dt.dom}</text>`); else if ((x % 7) === 0) g.push(`<line x1="${X(x)}" x2="${X(x)}" y1="18" y2="24" stroke="var(--line)"/>`); }
+    if (st.zoom !== 'm') for (let x = 0; x < DAYS; x++) { const dt = res.calendar.dateOf(x); if (st.zoom === 'd') g.push(`<text x="${X(x) + PPD / 2}" y="27" text-anchor="middle" style="font-size:9px">${dt.dom}</text>`); else if ((x % 7) === 0) g.push(`<line x1="${X(x)}" x2="${X(x)}" y1="18" y2="24" stroke="var(--line)"/>`); }
     const dia = (day, col, title) => { const x = X(day) + PPD / 2, yy = 36; return `<path d="M${x},${yy - 6}l6,6l-6,6l-6,-6z" fill="${col}"><title>${esc(title)}</title></path>`; };
     const starAt = (day, title) => `<path d="${star(X(day) + PPD / 2, 35.5, 8)}" fill="var(--brand)" stroke="var(--surface)" stroke-width="1"><title>${esc(title)}</title></path>`;
-    g.push(dia(S.dayOf(s.p.start_m, 1), 'var(--ink)', 'Старт продаж: ' + mLabel(s.p.start_m)));
-    if (res.k.ebitdaM) g.push(dia(S.dayOf(res.k.ebitdaM, 15), 'var(--brand)', 'EBITDA в плюсе с ' + mLabel(res.k.ebitdaM)));
-    if (res.k.paybackM) g.push(starAt(S.dayOf(res.k.paybackM, 28), 'Окупаемость: ' + mLabel(res.k.paybackM)));
+    g.push(dia(res.calendar.dayOf(s.p.start_m, 1), 'var(--ink)', 'Старт продаж: ' + mLabel(s.p.start_m)));
+    if (res.k.ebitdaM) g.push(dia(res.calendar.dayOf(res.k.ebitdaM, 15), 'var(--brand)', 'EBITDA в плюсе с ' + mLabel(res.k.ebitdaM)));
+    if (res.k.paybackM) g.push(starAt(res.calendar.dayOf(res.k.paybackM, 28), 'Окупаемость: ' + mLabel(res.k.paybackM)));
     evByDay = {}; res.ev.forEach(e => { (evByDay[e.day] = evByDay[e.day] || []).push(e); });
     res.arrivals.forEach(a => { (evByDay[a.day] = evByDay[a.day] || []).push({ kind: 'arr', label: a.name + ': пришла партия', qty: a.qty }); });
     lanes.forEach(l => {
@@ -242,7 +274,7 @@
         if (mn < 0) { const zy = top + hh - (0 - mn) / (mx - mn) * hh; g.push(`<line x1="0" x2="${W}" y1="${zy}" y2="${zy}" stroke="var(--red)" stroke-dasharray="4 3"/>`); }
         { // взносы: когда треугольники стоят тесно, подписываем не каждый, а сумму группы
           const inv = res.ev.filter(e => e.kind === 'invest').sort((p, q) => p.day - q.day), grp = []; inv.forEach(e => { const x = X(e.day) + PPD / 2, lastG = grp[grp.length - 1]; if (lastG && x - lastG.x1 < 34) { lastG.x1 = x; lastG.sum += e.amt; lastG.n++; } else grp.push({ x1: x, sum: e.amt, n: 1 }); });
-          inv.forEach(e => { const x = X(e.day) + PPD / 2; g.push(`<path d="M${x},${y0 + 3}l5,9h-10z" fill="var(--brand)"><title>Взнос инвестора ${rub(e.amt)} — ${S.dateOf(e.day).text}</title></path>`); });
+          inv.forEach(e => { const x = X(e.day) + PPD / 2; g.push(`<path d="M${x},${y0 + 3}l5,9h-10z" fill="var(--brand)"><title>Взнос инвестора ${rub(e.amt)} — ${res.calendar.dateOf(e.day).text}</title></path>`); });
           grp.forEach(q => g.push(`<text x="${q.x1 + 7}" y="${y0 + 12}" class="t-ink t-b">${q.n > 1 ? 'всего ' : ''}${nf1.format(q.sum / 1e6)}${q.n > 1 ? '<title>' + q.n + ' ' + plur(q.n, 'взнос', 'взноса', 'взносов') + ' подряд на ' + rub(q.sum) + '. Наведите на треугольник, чтобы увидеть каждый</title>' : ''}</text>`)); }
         res.ev.forEach(e => { const x = X(e.day) + PPD / 2;
           if (e.kind === 'payout') g.push(`<path d="M${x},${y0 + 12}l5,-9h-10z" fill="var(--ink)"><title>Возврат инвестору ${rub(-e.amt)}</title></path>`); });
@@ -261,8 +293,8 @@
         res.arrivals.forEach(ar => { if (ar.key === l.mt.key) g.push(`<circle cx="${X(ar.day) + PPD / 2}" cy="${y0 + 3}" r="2.6" fill="var(--water)"><title>${esc(ar.name)}: пришло ${pcs(ar.qty)} ${l.mt.unit || 'шт'}</title></circle>`); }); }
       if (l.k === 'units') { const v = m.startL.map((u, i) => u + m.newL[i]), mx = Math.max(1, amax(v)), dd = new Float64Array(DAYS); MONTHS.forEach((mm, i) => dd.fill(v[i], mm.d0, mm.d0 + mm.nd));
         g.push(`<path d="${stepPath(dd, y0 + 14, h - 14, 0, mx, true)}" fill="var(--brand-soft)"/><path d="${stepPath(dd, y0 + 14, h - 14, 0, mx, false)}" fill="none" stroke="var(--brand)" stroke-width="1.4"/>`);
-        g.push(`<text x="${X(S.dayOf(s.p.start_m, 1)) + 4}" y="${y0 + h - 4}" class="t-ink">${esc(s.utypes.filter(u => u.start > 0).map(u => u.start + ' × ' + tShort(u)).join(' + ') || 'нет стартовых установок')}</text>`);
-        const seenB = {}; s.batches.forEach(b => { const u = tOf(s, b.type), n = seenB[b.month] = (seenB[b.month] || 0) + 1, x = X(S.dayOf(clamp(b.month, 1, N), 1)) + (n - 1) * 24; g.push(`<g data-drag="batch:${b.id}"><circle cx="${x}" cy="${y0 + 12}" r="10.5" fill="var(--brand)" stroke="var(--surface)" stroke-width="1.5"/><text x="${x}" y="${y0 + 15.5}" text-anchor="middle" class="t-on t-b" style="pointer-events:none">+${b.qty}</text><text x="${x + 14}" y="${y0 + 15.5}" class="t-ink" style="font-size:9.5px;pointer-events:none">${esc(tShort(u))}</text><title>Партия ${esc(u.name)}: ${b.qty} шт по ${u.l} л, запуск ${mLabel(b.month)}\nпотяните, чтобы перенести</title></g>`); }); }
+        g.push(`<text x="${X(res.calendar.dayOf(s.p.start_m, 1)) + 4}" y="${y0 + h - 4}" class="t-ink">${esc(s.utypes.filter(u => u.start > 0).map(u => u.start + ' × ' + tShort(u)).join(' + ') || 'нет стартовых установок')}</text>`);
+        const seenB = {}; s.batches.forEach(b => { const u = tOf(s, b.type), n = seenB[b.month] = (seenB[b.month] || 0) + 1, x = X(res.calendar.dayOf(clamp(b.month, 1, N), 1)) + (n - 1) * 24; g.push(`<g data-drag="batch:${b.id}"><circle cx="${x}" cy="${y0 + 12}" r="10.5" fill="var(--brand)" stroke="var(--surface)" stroke-width="1.5"/><text x="${x}" y="${y0 + 15.5}" text-anchor="middle" class="t-on t-b" style="pointer-events:none">+${b.qty}</text><text x="${x + 14}" y="${y0 + 15.5}" class="t-ink" style="font-size:9.5px;pointer-events:none">${esc(tShort(u))}</text><title>Партия ${esc(u.name)}: ${b.qty} шт по ${u.l} л, запуск ${mLabel(b.month)}\nпотяните, чтобы перенести</title></g>`); }); }
       if (l.k === 'staff') s.staff.forEach((e, i) => { const x1 = X(MONTHS[clamp(e.from, 1, N) - 1].d0), mt = MONTHS[clamp(e.to, 1, N) - 1], x2 = X(mt.d0 + mt.nd), yy = y0 + 2 + i * 15, off = e.group === 'office';
         g.push(`<rect x="${x1}" y="${yy}" width="${Math.max(4, x2 - x1)}" height="11" rx="3" fill="${off ? 'var(--office-soft)' : 'var(--brand-soft)'}" stroke="${off ? 'var(--office)' : 'var(--brand)'}" stroke-width=".8" data-drag="staff:${e.id}:from"><title>${esc(e.name)} — ${rub(e.salary)} в месяц\nпотяните, чтобы сдвинуть выход</title></rect>`);
         g.push(`<circle cx="${x1 + 5}" cy="${yy + 5.5}" r="4.2" class="hdl" fill="var(--surface)" stroke="${off ? 'var(--office)' : 'var(--brand)'}" stroke-width="1.6" data-drag="staff:${e.id}:from"><title>Потяните, чтобы сдвинуть выход на работу</title></circle>`);
@@ -285,7 +317,7 @@
   function showTip(day, follow) {
     curDay = day; const cur = $('cur'), tip = $('tip'), sc = $('tl-scroll'); if (!cur) return;
     const x = day * PPD + PPD / 2; cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.setAttribute('opacity', '.55');
-    const dt = S.dateOf(day), k = dt.i - 1, m = res.m, d = res.d;
+    const dt = res.calendar.dateOf(day), k = dt.i - 1, m = res.m, d = res.d;
     const evs = (evByDay[day] || []).map(e => `<li><span>${esc(e.label)}</span><span>${e.kind === 'arr' ? '+' + pcs(e.qty) + ' шт' : (e.amt > 0 ? '+' : '−') + short(Math.abs(e.amt)) + ' ₽'}</span></li>`).join('');
     tip.innerHTML = `<h4>${esc(dt.text)} <span style="color:var(--muted);font-weight:400">(${dt.i}-й месяц)</span></h4><dl><dt>На счёте</dt><dd>${rub(d.cash[day])}</dd><dt>Готовая вода</dt><dd>${pcs(d.fg[day])} бут.</dd>` +
       matsOn(st.s).map(mt => `<dt>${esc(mt.name)}</dt><dd>${pcs(d[mt.key][day])}${d[mt.key + '_way'][day] > 0.5 ? ' <span style="color:var(--muted)">+' + short(d[mt.key + '_way'][day]) + ' в пути</span>' : ''}</dd>`).join('') +
@@ -302,11 +334,11 @@
     const host = $('tl-svg');
     const sc = $('tl-scroll'); let pan = null;
     host.addEventListener('pointerdown', e => { const t = e.target.closest('[data-drag]');
-      if (!t) { if (e.pointerType !== 'touch' && e.button === 0 && sc.scrollWidth > sc.clientWidth + 2) { pan = { x0: e.clientX, sl: sc.scrollLeft, moved: false }; try { host.setPointerCapture(e.pointerId); } catch (x) { } stopPlay(); } return; } const a = t.dataset.drag.split(':'); drag = { kind: a[0], id: a[1], part: a[2], m0: S.dateOf(dayAt(e)).i, month: null }; try { host.setPointerCapture(e.pointerId); } catch (x) { } e.preventDefault(); stopPlay(); });
+      if (!t) { if (e.pointerType !== 'touch' && e.button === 0 && sc.scrollWidth > sc.clientWidth + 2) { pan = { x0: e.clientX, sl: sc.scrollLeft, moved: false }; try { host.setPointerCapture(e.pointerId); } catch (x) { } stopPlay(); } return; } const a = t.dataset.drag.split(':'); drag = { kind: a[0], id: a[1], part: a[2], m0: res.calendar.dateOf(dayAt(e)).i, month: null }; try { host.setPointerCapture(e.pointerId); } catch (x) { } e.preventDefault(); stopPlay(); });
     host.addEventListener('pointermove', e => { if (!host.firstChild) return;
       if (pan) { const dx = e.clientX - pan.x0; if (Math.abs(dx) > 3) { pan.moved = true; host.classList.add('panning'); $('tip').hidden = true; } if (pan.moved) sc.scrollLeft = pan.sl - dx; return; }
       const day = dayAt(e);
-      if (drag) { drag.month = S.dateOf(day).i; const cur = $('cur'), x = MONTHS[drag.month - 1].d0 * PPD; cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.setAttribute('opacity', '1'); const tip = $('tip'); tip.innerHTML = '<h4>Перенести на ' + esc(mLabel(drag.month)) + '</h4>'; tip.hidden = false; tip.style.left = Math.max($('tl-scroll').scrollLeft + 4, x + 12) + 'px'; }
+      if (drag) { drag.month = res.calendar.dateOf(day).i; const cur = $('cur'), x = MONTHS[drag.month - 1].d0 * PPD; cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.setAttribute('opacity', '1'); const tip = $('tip'); tip.innerHTML = '<h4>Перенести на ' + esc(mLabel(drag.month)) + '</h4>'; tip.hidden = false; tip.style.left = Math.max($('tl-scroll').scrollLeft + 4, x + 12) + 'px'; }
       else if (!playT) showTip(day); });
     const end = () => { if (pan) { pan = null; host.classList.remove('panning'); return; } if (!drag) return; const dg = drag; drag = null; if (dg.month && dg.month !== dg.m0) applyDrag(dg); else $('tip').hidden = true; };
     host.addEventListener('pointerup', end); host.addEventListener('pointercancel', () => { drag = null; pan = null; host.classList.remove('panning'); });
@@ -403,8 +435,8 @@
     { a: () => 'Аренда', u: '%', d: -20, f: (s, v) => { s.p.rent = Math.round(s.p.rent * (1 + v / 100)); } },
     { a: () => 'Маркетинг запуска', u: '%', d: -50, f: (s, v) => { s.p.mkt_launch = Math.round(s.p.mkt_launch * (1 + v / 100)); } },
     { a: () => 'Оборудование и ремонт', u: '%', d: -10, f: (s, v) => { s.capex.forEach(c => { if (!c.auto) c.amount = Math.round(c.amount * (1 + v / 100)); }); } },
-    { a: s => 'Докупить ' + tOf(s, 'B').name + ' с августа 2027 и поднять план продаж', u: 'шт', d: 10, f: addUnits('B'), abs: true },
-    { a: s => 'Докупить ' + tOf(s, 'A').name + ' с августа 2027 и поднять план продаж', u: 'шт', d: 10, f: addUnits('A'), abs: true }
+    { a: s => 'Докупить ' + tOf(s, 'B').name + ' с 10-го месяца (' + mLabel(10) + ') и поднять план продаж', u: 'шт', d: 10, f: addUnits('B'), abs: true },
+    { a: s => 'Докупить ' + tOf(s, 'A').name + ' с 10-го месяца (' + mLabel(10) + ') и поднять план продаж', u: 'шт', d: 10, f: addUnits('A'), abs: true }
   ];
   let LEVMX = 1;
   const levCalc = (i, v, s, k) => { const z = clone(s); LEVERS[i].f(z, v); const r = S.sim(z).k; return { i, lv: LEVERS[i], dCum: r.cumEnd - k.cumEnd, dInv: r.invest - k.invest, pb: r.paybackM, est: r.paybackEst }; };
@@ -449,7 +481,7 @@
   const pbTxt = kk => kk.paybackM ? mLabel(kk.paybackM) : kk.paybackEst ? '≈ ' + mLabel(kk.paybackEst) : 'нет';
   function summaryData() { const k = res.k, sp = S.investSplit(st.s, res);
     // показатель: [название, значение, вид ('pct' — проценты)]
-    const kpi = [['Вносит инвестор, ₽', k.invest], ['Последний взнос инвестора', k.lastInvM ? mLabel(k.lastInvM) : 'не требуется'], ['Окупаемость', pbTxt(k)], ['Окупаемость, на каком месяце', k.paybackM ? k.paybackM : 'за пределами 5 лет'], ['IRR проекта за 5 лет, годовых', k.irr, 'pct'], ['Пиковая потребность в деньгах, ₽', k.peak], ['Накопленный поток за 5 лет, ₽', k.cumEnd],
+    const kpi = [['Вносит инвестор, ₽', k.invest], ['Полная мощность', k.fullM ? mLabel(k.fullM) : 'не достигнута'], ['Первая выплата', k.firstPayoutM ? mLabel(k.firstPayoutM) : '—'], ['Возврат всех взносов', k.investorM ? mLabel(k.investorM) : '—'], ['Последний взнос инвестора', k.lastInvM ? mLabel(k.lastInvM) : 'не требуется'], ['Окупаемость', pbTxt(k)], ['Окупаемость, на каком месяце', k.paybackM ? k.paybackM : 'за пределами 5 лет'], ['IRR проекта за 5 лет, годовых', k.irr, 'pct'], ['Пиковая потребность в деньгах, ₽', k.peak], ['Накопленный поток за 5 лет, ₽', k.cumEnd],
       ['EBITDA за 5 лет, ₽', k.ebitdaTotal], ['Маржинальность по EBITDA за 5 лет', k.ebm, 'pct'], ['Прибыль после налогов за 5 лет, ₽', k.profitTotal],
       ['Вложения в основные средства с резервом за 5 лет, ₽', k.capexTotal], ['Зарплаты с взносами за 5 лет, ₽', k.fotTotal], ['Минимум на счёте, ₽', k.minCash], ['Людей в штате, максимум', k.headMax]];
     // по годам: [год, месяцев, выручка без НДС, EBITDA, маржа, прибыль, поток, накопленный поток]
@@ -467,7 +499,7 @@
     return { kpi, inv, sp, years }; }
   function summaryPanel() {
     const sd = summaryData(), k = res.k, sp = sd.sp, pc = v => v === null ? 'нет' : nf1.format(v * 100) + ' %';
-    const pbS = k.paybackM ? 'Вложения возвращаются в ' + mLabel(k.paybackM) + ' — на ' + ord(k.paybackM) + ' месяце.' : k.paybackEst ? 'За 5 лет вложения не возвращаются; по текущему темпу это ' + mLabel(k.paybackEst) + '.' : 'Проект не выходит в плюс.';
+    const pbS = k.paybackM ? 'Проект окупается в ' + mLabel(k.paybackM) + ' — на ' + ord(k.paybackM) + ' месяце.' : k.paybackEst ? 'За 5 лет вложения не возвращаются; по текущему темпу это ' + mLabel(k.paybackEst) + '.' : 'Проект не выходит в плюс.';
     const lead = !sp ? `Взносы инвестора в этом сценарии не нужны. ${pbS}` : sp.T >= N ? `Инвестор вносит ${mln(k.invest)} и доплачивает до конца расчёта: за 5 лет проект не начинает покрывать расходы сам. ${pbS}` : `Инвестор вносит ${mln(k.invest)}; последний взнос — ${mLabel(sp.T)}, дальше проект покрывает расходы сам. ${pbS}`;
     const share = v => k.invest > 0 ? nf1.format(v / k.invest * 100) + ' %' : '';
     const invTable = !sp ? '' : `<h3>На что идут деньги инвестора</h3>
@@ -482,9 +514,9 @@
     const yearTable = `<h3>По годам</h3><div class="tbl"><table class="yrt"><thead><tr><th>Год</th><th class="r">Месяцев</th><th class="r">Выручка без НДС</th><th class="r">EBITDA</th><th class="r">Маржа</th><th class="r">Прибыль после налогов</th><th class="r">Денежный поток</th><th class="r">Накопленный поток</th></tr></thead><tbody>` +
         sd.years.map(y => `<tr${k.paybackM && MONTHS[k.paybackM - 1].y === y[0] ? ' class="pb"' : ''}><td><b>${y[0]}</b>${k.paybackM && MONTHS[k.paybackM - 1].y === y[0] ? ' <small>окупаемость</small>' : ''}</td><td class="r calc">${y[1]}</td><td class="r">${sg(y[2])}</td><td class="r">${sg(y[3])}</td><td class="r calc">${y[2] > 0 ? pc(y[4]).replace('-', '−') : '—'}</td><td class="r">${sg(y[5])}</td><td class="r">${sg(y[6])}</td><td class="r">${sg(y[7])}</td></tr>`).join('') +
         `</tbody><tfoot><tr><td>Итого</td><td class="r">${N}</td><td class="r">${sg(k.revTotal)}</td><td class="r">${sg(k.ebitdaTotal)}</td><td class="r">${pc(k.ebm).replace('-', '−')}</td><td class="r">${sg(k.profitTotal)}</td><td class="r">${sg(k.cumEnd)}</td><td class="r">${sg(k.cumEnd)}</td></tr></tfoot></table></div>
-      <p class="tnote2">2026 год — два месяца (ноябрь и декабрь), 2031 — десять (по октябрь). Денежный поток — без денег инвестора: поступления минус расходы, налоги, вложения и запас материалов.</p>`;
+      <p class="tnote2">Расчёт за период с ${MONTHS[0].label} по ${ENDL}. Денежный поток — без денег инвестора: поступления минус расходы, налоги, вложения и запас материалов.</p>`;
     return `<h3>Резюме сценария «${esc(st.s.name)}»</h3>
-      <p style="color:var(--ink);font-size:16px;max-width:72ch">${esc(lead)}</p>${invTable}${yearTable}${kpiTable}`;
+      <p style="color:var(--ink);font-size:16px;max-width:72ch">${esc(lead)}</p>${Array.isArray(st.s.salesChannels) ? '<p><b>Плановые каналы продаж</b> · ' + esc(st.s.salesChannels.join(' · ')) + '. Объём продаж задан суммарно по всем каналам.</p>' : ''}${invTable}${yearTable}${kpiTable}`;
   }
   function squarify(items, x, y, w, h) { // раскладка «квадратами» (treemap): площади пропорциональны суммам
     const out = [], tot = items.reduce((a, b) => a + b.v, 0); if (!tot || w <= 0 || h <= 0) return out;
@@ -541,7 +573,7 @@
     const groups = {}; items.forEach(a => { groups[a[1]] = (groups[a[1]] || 0) + a[2]; });
     const TMH = 26;
     return `<h3>Окупаемость: накопленный денежный поток без денег инвестора</h3>
-      ` + intro(`Линия — накопленный поток с первого дня: пересекла ноль — вложения вернулись.`, `<p>Красная зона — проект должен инвестору; самая глубокая точка — максимум вложенного. Столбики — денежный поток каждого месяца; наведите на месяц, чтобы увидеть цифры.</p>`) + `
+      ` + intro(`Проект окупается, когда накопленный поток выходит в плюс и до конца расчёта остаётся неотрицательным.`, `<p>Красная зона показывает накопленный дефицит проекта. Срок возврата инвестору указан отдельно над графиком. Столбики — денежный поток каждого месяца; наведите на месяц, чтобы увидеть цифры.</p>`) + `
       <div class="chartbox"><svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="График окупаемости"><text x="${L - 8}" y="14" text-anchor="end">млн ₽</text>${g}</svg></div>
       <h3>Куда уходят деньги</h3>
       <p>Площадь плитки — доля в общих тратах. Цвет — размер траты: чем больше денег съедает статья, тем насыщеннее плитка.</p>
@@ -874,7 +906,8 @@
       const tools = (kind, n) => scnArm === kind + ':' + n ? ` <span class="armbox"><button class="btn sm danger" data-act="scdelok:${kind}:${esc(n)}">${kind === 'pub' ? 'Удалить у всех?' : 'Удалить?'}</button><button class="btn sm" data-act="scdelno">Нет</button></span>`
         : ` <button class="btn sm icon" data-act="rn:${kind}:${esc(n)}" title="Переименовать" aria-label="Переименовать «${esc(n)}»">${IC.pen}</button><button class="btn sm icon bin" data-act="scdel:${kind}:${esc(n)}" title="Удалить" aria-label="Удалить «${esc(n)}»">${IC.bin}</button>`;
       const gripOf = (kind, n) => `<button type="button" class="grip" id="sg-${kind}-${esc(n)}" data-sg="${kind}:${esc(n)}" title="Перетащите, чтобы поменять порядок сценариев. С клавиатуры — стрелки вверх и вниз" aria-label="Переместить сценарий «${esc(n)}»"><svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></g></svg></button>`;
-      const row = (n, kk, btns, nm, kind) => `<tr${kind ? ' class="scn"' : ''}><td>${kind ? `<div class="nm">${gripOf(kind, n)}<span class="snm">${nm || esc(n)}</span>${kind === 'pub' && n === defShared() && scnEdit !== 'pub:' + n ? '<span class="tag">по умолчанию</span>' : ''}</div>` : (nm || esc(n))}</td><td class="r">${mln(kk.invest)}</td><td>${kk.paybackM ? esc(mLabel(kk.paybackM)) : kk.paybackEst ? '≈ ' + esc(mLabel(kk.paybackEst)) : 'нет'}</td><td class="r">${mln(kk.profitTotal)}</td><td class="r">${short(kk.minCash)} ₽</td><td class="r">${kk.headMax}</td><td style="white-space:nowrap">${btns}</td></tr>`;
+      const scnMonth = (kk,i) => { const first = S.calendar(kk.projectStart).MONTHS[0], d = new Date(Date.UTC(first.y,first.m+i-1,1)); return S.MON[d.getUTCMonth()]+' '+d.getUTCFullYear(); };
+      const row = (n, kk, btns, nm, kind) => `<tr${kind ? ' class="scn"' : ''}><td>${kind ? `<div class="nm">${gripOf(kind, n)}<span class="snm">${nm || esc(n)}</span>${kind === 'pub' && n === defShared() && scnEdit !== 'pub:' + n ? '<span class="tag">по умолчанию</span>' : ''}</div>` : (nm || esc(n))}</td><td class="r">${mln(kk.invest)}</td><td>${kk.paybackM ? esc(scnMonth(kk,kk.paybackM)) : kk.paybackEst ? '≈ ' + esc(scnMonth(kk,kk.paybackEst)) : 'нет'}</td><td class="r">${mln(kk.profitTotal)}</td><td class="r">${short(kk.minCash)} ₽</td><td class="r">${kk.headMax}</td><td style="white-space:nowrap">${btns}</td></tr>`;
       const head = '<thead><tr><th>Сценарий</th><th class="r">Вносит инвестор</th><th>Окупаемость</th><th class="r">Прибыль за 5 лет</th><th class="r">Минимум на счёте</th><th class="r">Людей</th><th></th></tr></thead>';
       const pub = Object.keys(shared), mine = Object.keys(st.saved), tok = getTok();
       const pbT = x => x.pb ? esc(mLabel(x.pb)) : x.est ? '≈ ' + esc(mLabel(x.est)) : 'нет', adm = lsGet('vodaGame.admin');
@@ -901,14 +934,14 @@
       return `<p>Каждый ход записывается: что изменили и как это сдвинуло бюджет и окупаемость. Журнал уходит в Excel отдельным листом.</p>` +
         (st.journal.length ? `<div><div class="jr hd"><span>Когда</span><span>Что изменили</span><span>Бюджет инвестора</span><span>Окупаемость</span></div>` + st.journal.map(j => `<div class="jr"><span>${esc(j.t)}</span><span>${esc(j.text)}</span><span class="delta ${Math.abs(j.dInv) < 1 ? '' : j.dInv < 0 ? 'good' : 'bad'}">${Math.abs(j.dInv) < 1 ? 'без изменений' : (j.dInv > 0 ? '+' : '−') + mln(Math.abs(j.dInv))}</span><span class="delta ${!j.dPb ? '' : j.dPb < 0 ? 'good' : 'bad'}">${!j.dPb ? (j.pbNow && !j.pbWas ? 'появилась' : !j.pbNow && j.pbWas ? 'пропала' : 'та же') : (j.dPb < 0 ? 'раньше на ' + (-j.dPb) : 'позже на ' + j.dPb) + ' мес.'}</span></div>`).join('') + `</div><div class="row"><button class="btn sm" data-act="clearj">Очистить журнал</button></div>` : '<p>Пока ходов нет. Измените что-нибудь — запись появится здесь.</p>');
     }
-    return RULES;
+    return RULES();
   }
-  const RULES = `<div class="rules">
-    <div><h3>Цель</h3><p>Вы строите завод АРКТИКА и ведёте его 5 лет — 60 месяцев, с ноября 2026 по октябрь 2031. Задача — чтобы проект вернул вложенное, а инвестор внёс как можно меньше. Табло наверху показывает оба числа и на каком месяце проект окупается.</p></div>
+  const RULES = () => `<div class="rules">
+    <div><h3>Цель</h3><p>Вы строите завод АРКТИКА и ведёте его 5 лет — 60 месяцев, с ${MONTHS[0].label} по ${ENDL}. Задача — чтобы проект вернул вложенное, а инвестор внёс как можно меньше. Табло наверху показывает оба числа и на каком месяце проект окупается.</p></div>
     <div><h3>Как играть</h3><ol><li>Посмотрите на ленту: когда уходят деньги, когда кончается запас, когда начинаются продажи.</li><li>Сделайте ход: поменяйте цифру во вкладке или перетащите элемент на ленте.</li><li>Табло покажет, что стало с бюджетом и окупаемостью. Ход записан в журнал.</li><li>Не понравилось — «Отменить ход». Понравилось — «Сохранить сценарий» под именем.</li><li>Вкладка «Рычаги» подсказывает, какой ход сейчас даёт больше всего; значение рычага можно вписать своё.</li></ol></div>
     <div><h3>Что можно менять</h3><ul><li><b>Резюме</b> — на что идут деньги инвестора (вложения и расходы до самоокупаемости), итоги по годам и главные показатели сценария.</li><li><b>Структура цены</b> — из чего складывается цена каждой бутылки: тара по строкам, расходы завода, налоги, прибыль и наценка сети. Здесь же вписываются отпускная цена и цена на полке.</li><li><b>Стресс-тест</b> — обратный счёт от цены на полке: маржа канала, цена тары и шкала цен. Показывает, при какой цене на полке кейс ещё окупается за 3 года.</li><li><b>Люди</b> — добавить, убрать, сдвинуть выход, изменить оклад.</li><li><b>Вложения</b> — добавить или убрать строку, поменять сумму, дату и резерв.</li><li><b>Установки</b> — типы ТИП-А30 и ТИП-Б130: сколько на старте и партии докупки. Пилотные, которые собираете сами: штуки и литры здесь, стоимость — детальными строками во «Вложениях».</li><li><b>Продажи</b> — план в литрах, доли и цены трёх бутылок, разгон.</li><li><b>Тара</b> — ПЭТ или стекло; цена бутылки или преформы, крышки, этикетки, плёнки и лотка; вес, размеры и упаковка.</li><li><b>Склад и паллеты</b> — партии и сроки заказа материалов, тип паллеты.</li><li><b>Расходы и налоги</b> — аренда, маркетинг, подушка, возврат инвестору.</li></ul></div>
     <div><h3>Дорожки ленты</h3><ul><li><b>Деньги на счёте</b> — остаток по дням. Треугольник сверху — взнос инвестора, число рядом — млн ₽.</li><li><b>Крупные платежи</b> — оранжевые столбики с кружком: оборудование; бирюзовые: партии материалов. Высота — размер платежа.</li><li><b>Готовая вода</b> — бутылок на складе: разлито минус продано.</li><li><b>Крышки, преформы или стеклянные бутылки, этикетки, паллеты, стрейч-плёнка</b> — «пила»: партия пришла — вверх, розлив — вниз. Пунктир — оплачено, но ещё в пути.</li><li><b>Очистка воды</b> — литров в сутки со всех установок обоих типов.</li><li><b>Люди</b> — кто и с какого по какой месяц работает.</li></ul></div>
-    <div><h3>Как считаются деньги</h3><ul><li>Инвестор вносит 1-го числа ровно столько, чтобы в конце месяца на счёте остался неснижаемый остаток.</li><li>Зарплата и взносы — 10-го и 25-го. Аренда — 1-го. Партии материалов — 15-го. Налоги — 28-го.</li><li>Выручка приходит равномерно по дням; часть — в следующем месяце (отсрочка покупателям).</li><li>Материалы попадают в расходы, когда воду разлили, а деньги уходят, когда оплатили партию.</li><li>«Резерв» у строки вложений добавляет к ней процент на непредвиденное; платится в том же месяце.</li><li>Окупаемость — месяц, когда накопленный денежный поток без денег инвестора стал неотрицательным.</li></ul></div>
+    <div><h3>Как считаются деньги</h3><ul><li>Инвестор вносит 1-го числа ровно столько, чтобы остаток на конец каждого дня покрывал резерв. Возврат возможен с конца первого месяца полной мощности. Перед выплатой учитываются подушка и обязательства на три месяца вперёд.</li><li>Зарплата и взносы — 10-го и 25-го. Аренда — 1-го. Партии материалов — 15-го. Налоги — 28-го.</li><li>Выручка приходит равномерно по дням; часть — в следующем месяце (отсрочка покупателям).</li><li>Материалы попадают в расходы, когда воду разлили, а деньги уходят, когда оплатили партию.</li><li>«Резерв» у строки вложений добавляет к ней процент на непредвиденное; платится в том же месяце.</li><li>Окупаемость — месяц, когда накопленный денежный поток без денег инвестора стал неотрицательным и больше не падал ниже нуля до конца расчёта.</li></ul></div>
     <div><h3>Производство и продажи</h3><ul><li>Мощность = сумма по типам (штук × литров в сутки) × коэффициент использования × дни.</li><li>Завод разливает столько, сколько нужно по плану продаж плюс целевой запас, но не больше мощности воды и линии.</li><li>Продано = меньшее из плана и того, что есть на складе с учётом розлива.</li><li>Докупили установки, но не подняли план продаж — мощность простаивает, деньги потрачены зря.</li></ul></div>
     <div><h3>Паллеты</h3><ul><li>Бутылок на паллете = упаковок в слое × штук в упаковке × слоёв.</li><li>Упаковок в слое — сколько прямоугольников упаковки встаёт рядами на 1200 × 800 или 1200 × 1000.</li><li>Слоёв — сколько проходит и по высоте груза, и по весу.</li><li>Паллеты и стрейч-плёнка расходуются на каждую разлитую паллету и покупаются партиями, как крышки.</li></ul></div>
     <div><h3>Тревоги</h3><ul><li><b>Материал закончился</b> — заказ сделан поздно или партия мала.</li><li><b>Кассовый разрыв</b> — в середине месяца на счёте минус, хотя в конце плюс. Увеличьте неснижаемый остаток.</li><li><b>Линия не успевает</b> — нужна вторая смена.</li><li><b>План выше производства</b> — не хватает воды или линии.</li><li><b>Лимиты УСН</b> — доход за год вышел за порог. Расчёт сам переходит на повышенную ставку НДС, а выше лимита УСН — на общий режим: НДС с вычетом входящего и налог на прибыль. Ставки и пороги — в «Ежем. расходы и др.».</li></ul></div>
@@ -930,6 +963,15 @@
   }
   const hasAuthor = x => x.author && x.author !== 'Без имени';
   function renderHeader() {
+    $('projectStart').value = res.calendar.start.slice(0,7);
+    $('period').textContent = MONTHS[0].label + ' — ' + ENDL;
+    const k = res.k;
+    const status = !st.s.p.payout_on ? 'отключены' : !k.fullM ? 'ожидаем выхода на мощность' :
+      k.firstPayoutM ? mLabel(k.firstPayoutM) + ' · ' + mln(res.m.payout[k.firstPayoutM-1]) : 'нет свободных средств';
+    $('repayment').innerHTML = '<span>Полная мощность · <b>' + (k.fullM ? mLabel(k.fullM) : 'не достигнута') +
+      '</b></span><span>Первая выплата · <b>' + status + '</b></span><span>Возврат всех взносов · <b>' +
+      (k.investorM ? mLabel(k.investorM) : '—') + '</b></span>' +
+      '<small style="flex-basis:100%;color:var(--muted)">Выплаты возможны в конце месяца, когда подключены все установки и розлив достиг 99,9% мощности воды или линии. Сохраняем подушку и деньги на платежи следующих трёх месяцев.</small>';
     const names = Object.keys(st.saved), pub = Object.keys(shared), cur = st.s.name, mine = names.includes(cur), isPub = !mine && pub.includes(cur), webIt = remote.items.find(x => x.id === st.s.web && x.name === cur), isWeb = !mine && !isPub && !!webIt, known = cur === 'База' || mine || isPub || isWeb;
     $('scn').innerHTML = `<option value="База"${cur === 'База' ? ' selected' : ''}>База (исходные цифры)</option>` +
       (remote.items.length ? `<optgroup label="На сайте — видят все">${remote.items.map(x => `<option value="web:${esc(x.id)}"${isWeb && x.id === st.s.web ? ' selected' : ''}>${esc(x.name)}${hasAuthor(x) ? ' — ' + esc(x.author) : ''}</option>`).join('')}</optgroup>` : '') +
@@ -994,7 +1036,7 @@
     act(field === 'name' ? `Переименовано: ${old} → ${v}` : `${who}, ${FLD[field]}: ${dz(old)} → ${dz(v)}`, () => { it[field] = v; });
   });
   function loadScn(val) { if (val.indexOf('web:') === 0) { openWeb(val.slice(4)); return; } const pub = val.indexOf('pub:') === 0, name = val.replace(/^(pub|my):/, ''), src = name === 'База' && !pub && val === 'База' ? BASE_S : pub ? shared[name] : st.saved[name]; if (!src) return;
-    undo.push(JSON.stringify({ s: st.s, journal: st.journal })); st.s = migrate(clone(src)); st.s.name = name; st.journal = []; res = S.sim(st.s); afterChange(); toast('Открыт сценарий «' + name + '»' + (pub ? ' из общих' : '')); }
+    undo.push(JSON.stringify({ s: st.s, journal: st.journal })); st.s = migrate(clone(src)); st.s.name = name; st.journal = []; res = current(); afterChange(); toast('Открыт сценарий «' + name + '»' + (pub ? ' из общих' : '')); }
   function importFile(inp) { const f = inp.files && inp.files[0]; if (!f) return; const rd = new FileReader();
     rd.onload = () => { try { const map = readScnFile(JSON.parse(rd.result)), n = Object.keys(map); if (!n.length) throw 0; n.forEach(k => { st.saved[k] = map[k]; }); persist(); render(); toast('Загружено сценариев: ' + n.length + '. Они в списке «Мои».'); } catch (e) { toast('В файле нет сценариев этой игры'); } inp.value = ''; };
     rd.readAsText(f); }
@@ -1029,10 +1071,10 @@
       { title: 'Производство', col: 1, rows: [['Установки очистки на старте', units.join(', ') || 'нет'], ['Докупка установок', bought ? bought + ' шт., ' + s.batches.length + ' ' + plur(s.batches.length, 'партия', 'партии', 'партий') : 'не планируется'], ['Мощность очистки в ' + ENDL, pcs(m.cap_l[N - 1]) + ' л в месяц'], ['Линия розлива', pcs(p.bph) + ' бутылок в час, ' + p.hours + ' ч × ' + p.shifts + ' ' + plur(p.shifts, 'смена', 'смены', 'смен')], ['Наибольшая загрузка линии', pc0(k.maxUtil)]] },
       { title: 'Продажи', col: 0, rows: [['Первый месяц продаж', mLabel(p.start_m)], ['План продаж в ' + ENDL, pcs(m.plan_l[N - 1]) + ' л в месяц'], ['Продаём от плана', pc0(p.caution)], ['Оплата покупателей', pc0(p.defer) + ' выручки приходит в следующем месяце']] },
       { title: 'Расходы', col: 1, rows: [['Штат', 'до ' + k.headMax + ' ' + plur(k.headMax, 'человека', 'человек', 'человек') + ', ФОТ ' + mln(m.staff[N - 1]) + ' в месяц'], ['Аренда', rub(p.rent) + ' в месяц'], ['Логистика и бонусы сетям', dvP('logist', p.logist) + ' выручки'], ['Маркетинг', dvP('mkt_pct', p.mkt_pct) + ' выручки и ' + mln(p.mkt_launch) + ' на запуск']] },
-      { title: 'Налоги и деньги', col: 2, rows: [['УСН «доходы минус расходы»', dvP('usn_rate', p.usn_rate) + ', не меньше ' + dvP('usn_min', p.usn_min) + ' поступлений'], ['НДС на УСН', dvP('vat_rate', p.vat_rate) + ' после ' + mln(p.vat_thr) + ' поступлений за год'], ['Налоговый режим', k.osnM ? 'с ' + mLabel(k.osnM) + ' общий: НДС ' + dvP('osn_vat', p.osn_vat) + ', налог на прибыль ' + dvP('osn_tax', p.osn_tax) : k.vat7M ? 'УСН; с ' + mLabel(k.vat7M) + ' НДС ' + dvP('vat7_rate', p.vat7_rate) : 'УСН весь срок'], ['Индексация', 'с ' + mLabel(p.idx_m) + ': цены +' + pc0(p.price_idx) + ', затраты +' + pc0(p.cost_idx) + ', ' + (p.idx_rep ? 'каждый год' : 'один раз')], ['Резерв на непредвиденное', dvP('contingency', p.contingency) + ' к вложениям'], ['Неснижаемый остаток на счёте', p.reserve_m + ' мес. постоянных расходов'], ['Возврат свободных денег инвестору', p.payout_on ? 'да' : 'нет']] }];
+      { title: 'Налоги и деньги', col: 2, rows: [['УСН «доходы минус расходы»', dvP('usn_rate', p.usn_rate) + ', не меньше ' + dvP('usn_min', p.usn_min) + ' поступлений'], ['НДС на УСН', dvP('vat_rate', p.vat_rate) + ' после ' + mln(p.vat_thr) + ' поступлений за год'], ['Налоговый режим', k.osnM ? 'с ' + mLabel(k.osnM) + ' общий: НДС ' + dvP('osn_vat', p.osn_vat) + ', налог на прибыль ' + dvP('osn_tax', p.osn_tax) : k.vat7M ? 'УСН; с ' + mLabel(k.vat7M) + ' НДС ' + dvP('vat7_rate', p.vat7_rate) : 'УСН весь срок'], ['Индексация', 'с ' + mLabel(p.idx_m) + ': цены +' + pc0(p.price_idx) + ', затраты +' + pc0(p.cost_idx) + ', ' + (p.idx_rep ? 'каждый год' : 'один раз')], ['Резерв на непредвиденное', dvP('contingency', p.contingency) + ' к вложениям'], ['Неснижаемый остаток на счёте', p.reserve_m + ' мес. постоянных расходов'], ['Возврат свободных денег инвестору', p.payout_on ? (k.firstPayoutM ? 'с ' + mLabel(k.firstPayoutM) : 'нет выплат за период') : 'нет']] }];
     return { name: s.name, today: new Date().toLocaleDateString('ru-RU'), period: MFULL[MONTHS[0].m] + ' ' + MONTHS[0].y + ' — ' + MFULL[MONTHS[N - 1].m] + ' ' + MONTHS[N - 1].y, lead,
       k: { invest: k.invest, lastInv: k.lastInvM ? mLabel(k.lastInvM) : '', pbN: k.paybackM || 0, pbLabel: k.paybackM ? mLabel(k.paybackM) : '', pbYear: k.paybackM ? MONTHS[k.paybackM - 1].y : 0, pbEst: k.paybackEst ? mLabel(k.paybackEst) : '', irr: k.irr, profit: k.profitTotal, ebitda: k.ebitdaTotal, ebm: k.ebm, rev: k.revTotal,
-        minCash: k.minCash, minCashDate: S.dateOf(k.minCashDay).text, cumEnd: k.cumEnd, cashEnd: k.cashEnd, payout: k.payout, ebLabel: k.ebitdaM ? mLabel(k.ebitdaM) : '' },
+        minCash: k.minCash, minCashDate: res.calendar.dateOf(k.minCashDay).text, cumEnd: k.cumEnd, cashEnd: k.cashEnd, payout: k.payout, ebLabel: k.ebitdaM ? mLabel(k.ebitdaM) : '' },
       inv: sd.inv, invNote: sp ? 'Тара и материалы — вместе с запасом на складе. Часть расходов проект уже закрыл деньгами покупателей, поэтому они вычтены.' + (sp.capAfter > 500 ? ' Вложения после ' + mLabel(sp.T) + ' — ' + mln(sp.capAfter) + ' — оплачиваются из денег самого проекта.' : '') : '',
       years: sd.years, months: MONTHS.map(x => ({ y: x.y, m: x.m, label: x.label })), s: { cf: m.cf, cum: m.cum_cf, cash: m.cash, invCum: m.inv_cum, rev: m.rev_net, opex: m.opex, ebitda: m.ebitda }, assume }; }
   const loadScript = url => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = url; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
@@ -1060,7 +1102,7 @@
       case 'play': play(); break;
       case 'theme': theme = theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem(TKEY, theme); } catch (x) { } applyTheme(); render(); break;
       case 'pan': { const sc = $('tl-scroll'); stopPlay(); sc.scrollBy({ left: +a[1] * sc.clientWidth * 0.8, behavior: 'smooth' }); break; }
-      case 'undo': if (undo.length) { const o = JSON.parse(undo.pop()), was = res.k; st.s = o.s; st.journal = o.journal; res = S.sim(st.s); mv = { t: Date.now(), from: was }; persist(); render(); toast('Ход отменён'); } break;
+      case 'undo': if (undo.length) { const o = JSON.parse(undo.pop()), was = res.k; st.s = o.s; st.journal = o.journal; res = current(); mv = { t: Date.now(), from: was }; persist(); render(); toast('Ход отменён'); } break;
       case 'reset': loadScn(defShared() ? 'pub:' + defShared() : 'База'); break;
       case 'open': loadScn(a.slice(1).join(':')); break;
       case 'save': $('savebox').hidden = false; $('b-save').hidden = true; $('scnname').value = s.name === 'База' ? '' : s.name; $('b-savepub').hidden = !remote.on; $('scncode').hidden = !(remote.on && remote.needCode); $('scncode').value = lsGet('vodaGame.team'); $('scnname').focus(); break;
@@ -1150,6 +1192,14 @@
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('input[data-bind]')) e.target.blur(); if (e.key === 'Enter' && e.target.id === 'scnname') document.querySelector('[data-act="saveok"]').click();
     if (e.target.id === 'rn-inp') { if (e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('[data-act="rnok"]'); if (b) b.click(); } else if (e.key === 'Escape') { scnEdit = ''; renderTabs(); } } });
+  $('projectStart').addEventListener('change', e => {
+    const value = e.target.value + '-01';
+    if (S.calendar(value).start !== value) { renderHeader(); toast('Укажите месяц и год старта'); return; }
+    if (value === res.calendar.start) return;
+    fresh = false;
+    stopPlay(); curDay = null;
+    act('Дата старта проекта — ' + S.calendar(value).MONTHS[0].label, s => { s.projectStart = value; });
+  });
   initTimelineEvents(); render(); loadShared(); loadRemote(); openFromHash();
   /* липкая строка итогов: видна, когда табло ушло за верхний край */
   if (window.IntersectionObserver) new IntersectionObserver(es => { const en = es[es.length - 1]; $('sbar').hidden = en.isIntersecting || en.boundingClientRect.top >= 0; }, { threshold: 0 }).observe($('score'));

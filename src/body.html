@@ -2,8 +2,9 @@
 <div class="sbar" id="sbar" hidden><div class="sbar-in" id="sbar-in" aria-label="Итоги сценария"></div></div>
 <div class="wrap">
   <header class="top">
-    <div class="brand"><h1>АРКТИКА <span>завод воды</span></h1><span>Бизнес-игра, Иваново. Ноя 2026 — окт 2031 (5 лет)</span></div>
+    <div class="brand"><h1>АРКТИКА <span>завод воды</span></h1><span>Иваново · <b id="period"></b> · 60 месяцев</span></div>
     <div class="bar">
+      <label class="scnlab" for="projectStart"><span>Старт проекта · 1-е число</span><input id="projectStart" type="month" placeholder="ГГГГ-ММ" min="1900-01" max="2199-12" value="2027-02" style="width: 175px;max-width:100%;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px"></label>
       <label class="scnlab" for="scn"><span>Сохранённые сценарии</span><select id="scn"></select></label>
       <span class="namebox" id="savebox" hidden><input id="scnname" placeholder="Название сценария" maxlength="60"><input id="scncode" type="password" autocomplete="off" placeholder="Код команды" aria-label="Код команды" style="width:130px" hidden><button class="btn sm pri" data-act="saveok">Сохранить</button><button class="btn sm" data-act="savepub" id="b-savepub" hidden>Опубликовать на сайте</button><button class="btn sm" data-act="savecancel">Отмена</button></span>
       <button class="btn pri" data-act="save" id="b-save">Сохранить сценарий</button>
@@ -15,6 +16,7 @@
     </div>
   </header>
   <section class="card score" id="score" aria-live="polite"></section>
+  <div id="repayment" class="card" style="padding:12px 18px;line-height:1.55;display:flex;flex-wrap:wrap;gap:4px 26px"></div>
   <div class="missions" id="missions"></div>
   <div class="alerts" id="alerts"></div>
   <section class="card tl">
