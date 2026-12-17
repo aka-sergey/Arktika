@@ -50,7 +50,7 @@ function plot(reset){
  svg.setAttribute('viewBox','0 0 '+W+' '+H);
  svg.setAttribute('aria-label','Из '+rows.length+' марок в секторе дорогой технологической воды '+expensive.length+'. Доступ к данным через список под графиком.');
  svg.innerHTML=html;selectPoint(selected);
- $('verdict').innerHTML=glass&&!expensive.length?'<b>В выборке из '+rows.length+' марок в стекле</b> нет ни одной, которая стоит выше медианы и делает ставку на технологию. Гипотеза PRISTINAM — 329 ₽ за 0,75 л. Спрос ещё нужно проверить.':'<b>В ПЭТ сектор уже занят.</b> Из '+rows.length+' марок выше медианы с акцентом на технологию — '+expensive.map(v=>'«'+v.name+'»').join(', ')+'. Для PRISTINAM показана гипотеза 149 ₽ за 0,5 л.';
+ $('verdict').innerHTML=glass&&!expensive.length?'<b>В выборке из '+rows.length+' марок в стекле</b> нет ни одной, которая стоит выше медианы и делает ставку на технологию. Целевая цена PRISTINAM — 329 ₽ за 0,75 л.':'<b>В ПЭТ сектор уже занят.</b> Из '+rows.length+' марок выше медианы с акцентом на технологию — '+expensive.map(v=>'«'+v.name+'»').join(', ')+'. Для PRISTINAM показана гипотеза 149 ₽ за 0,5 л.';
 }
 document.querySelectorAll('[data-mat]').forEach(b=>b.onclick=()=>{material=b.dataset.mat;document.querySelectorAll('[data-mat]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));plot(true)});
 pick.onchange=()=>selectPoint(+pick.value);
@@ -80,7 +80,9 @@ function calc(){
  $('payout').textContent=label(k.firstPayoutM);
  $('refund').textContent=label(k.investorM);
  $('payment').textContent=k.firstPayoutM?'Первая выплата по модели — '+money(m.payout[k.firstPayoutM-1])+'. В счёт возврата идёт '+money(Math.min(k.invest,m.payout[k.firstPayoutM-1]))+'.':'За пять лет выплат нет.';
- $('volume').textContent='До '+fmt(Math.max(...m.bottles),0)+' бутылок в месяц по всем форматам при выполнении плана на '+pct+'%.';
+ const peak=Math.max(...m.sold_l), peakMonth=m.sold_l.indexOf(peak);
+ $('volume').textContent=fmt(peak,0)+' л в месяц при выполнении плана на '+pct+'%.';
+ $('volumeMix').textContent='Из них в стекле — '+fmt(m.sold1_l[peakMonth],0)+' л, в ПЭТ — '+fmt(m.sold2_l[peakMonth],0)+' л.';
  $('openmodel').href='model.html#plan='+pct;
  chart();
 }

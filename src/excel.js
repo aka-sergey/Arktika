@@ -193,9 +193,14 @@
       row('fg2_l', 'Склад готовой воды в ПЭТ на конец месяца', 'л', (i, c, pc) => `=${pc ? pc + R.fg2_l : 0}+${X(c, 'prod2_l')}-${X(c, 'sold2_l')}`, 'int', null, 'LAST');
       row('fg_l', 'Склад готовой воды всего на конец месяца', 'л', (i, c) => `=${X(c, 'fg1_l')}+${X(c, 'fg2_l')}`, 'int', null, 'LAST');
       row('lost_l', 'Недопродано (план выше производства)', 'л', (i, c) => `=${X(c, 'plan_l')}-${X(c, 'sold_l')}`, 'int');
+      const skuStart = r;
       S.FMT.forEach(f => row('b' + f[0], 'Продано бутылок стекла ' + f[2], 'шт', (i, c) => `=${X(c, 'sold1_l')}*${P['sh' + f[0]]}/${f[1]}`, 'int'));
       S.FMT.forEach(f => row('q' + f[0], 'Продано бутылок ПЭТ ' + f[2], 'шт', (i, c) => `=${X(c, 'sold2_l')}*${P['psh' + f[0]]}/${f[1]}`, 'int'));
       row('bottles', 'Продано бутылок всего', 'шт', (i, c) => '=' + S.FMT.map(f => X(c, 'b' + f[0]) + '+' + X(c, 'q' + f[0])).join('+'), 'int', 'total');
+      // Для выручки по ценам тары нужны штуки. Пользователю показываем литры.
+      for (let j = skuStart; j < r; j++) ws.getRow(j).hidden = true;
+      S.FMT.forEach(f => row('litGlass' + f[0], 'Продано в стекле ' + f[2], 'л', (i,c) => `=${X(c,'b'+f[0])}*${f[1]}`, 'int'));
+      S.FMT.forEach(f => row('litPet' + f[0], 'Продано в ПЭТ ' + f[2], 'л', (i,c) => `=${X(c,'q'+f[0])}*${f[1]}`, 'int'));
       row('use_pcs', 'Расход комплектов стекла (разлито бутылок + брак)', 'шт', (i, c) => `=${X(c, 'prod1_l')}*${P.bpl}/(1-${P.waste})`, 'int');
       row('use2_pcs', 'Расход комплектов ПЭТ (разлито бутылок + брак)', 'шт', (i, c) => `=${X(c, 'prod2_l')}*${P.bpl2}/(1-${P.waste})`, 'int');
       row('use_pet', 'Расход преформ и крышек ПЭТ', 'шт', (i, c) => `=${X(c, 'use2_pcs')}`, 'int');
@@ -212,11 +217,15 @@
     row('sold_l', 'Продано воды', 'л', (i, c, pc) => `=MIN(${X(c, 'plan_l')},${pc ? pc + R.fg_l : 0}+${X(c, 'prod_l')})`, 'int');
     row('fg_l', 'Склад готовой воды на конец месяца', 'л', (i, c, pc) => `=${pc ? pc + R.fg_l : 0}+${X(c, 'prod_l')}-${X(c, 'sold_l')}`, 'int', null, 'LAST');
     row('lost_l', 'Недопродано (план выше производства)', 'л', (i, c) => `=${X(c, 'plan_l')}-${X(c, 'sold_l')}`, 'int');
+    const skuStart = r;
     row('b03', 'Продано бутылок 0,3 л', 'шт', (i, c) => `=${X(c, 'sold_l')}*${P.sh03}/0.3`, 'int');
     row('b05', 'Продано бутылок 0,5 л', 'шт', (i, c) => `=${X(c, 'sold_l')}*${P.sh05}/0.5`, 'int');
     row('b07', 'Продано бутылок 0,75 л', 'шт', (i, c) => `=${X(c, 'sold_l')}*${P.sh07}/0.75`, 'int');
     row('b10', 'Продано бутылок 1,0 л', 'шт', (i, c) => `=${X(c, 'sold_l')}*${P.sh10}/1`, 'int');
     row('bottles', 'Продано бутылок всего', 'шт', (i, c) => '=' + S.FMT.map(f => X(c, 'b' + f[0])).join('+'), 'int', 'total');
+    // Для выручки по ценам тары нужны штуки. Пользователю показываем литры.
+    for (let j = skuStart; j < r; j++) ws.getRow(j).hidden = true;
+    S.FMT.forEach(f => row('lit' + f[0], 'Продано в формате ' + f[2], 'л', (i,c) => `=${X(c,'b'+f[0])}*${f[1]}`, 'int'));
     row('use_pcs', 'Расход комплектов материалов (разлито бутылок + брак)', 'шт', (i, c) => `=${X(c, 'prod_l')}*${P.bpl}/(1-${P.waste})`, 'int');
     const pp = (t, v) => `IF(${P['bpp' + t]}=0,0,${P['sh' + t]}/${v}/${P['bpp' + t]})`;
     row('use_pet', 'Расход преформ и крышек ПЭТ (если тара — ПЭТ)', 'шт', (i, c) => `=IF(${P.glass}=1,0,${X(c, 'use_pcs')})`, 'int');
@@ -378,12 +387,12 @@
       const wsD = wb.addWorksheet('По дням', { views: [{ showGridLines: false, state: 'frozen', ySplit: 3 }] });
       put(wsD, 'A1', 'Подневная раскладка — значения из модели (не формулы)', { bold: true, size: 14, color: C.pri });
       put(wsD, 'A2', 'Зарплата — 10-го и 25-го, аренда — 1-го, закупки материалов — 15-го, налоги — 28-го, взнос инвестора — 1-го; остальное равномерно по дням. Итог месяца совпадает с листом «Кейс».', { kind: 'note' });
-      const hd = ['Дата', 'Деньги на счёте, ₽', 'Готовая вода, бутылок'].concat(s.mats.map(mt => mt.name + ' на складе, ' + (mt.unit || 'шт')), s.mats.map(mt => mt.name + ' в пути, ' + (mt.unit || 'шт')), ['Событие дня']);
+      const hd = ['Дата', 'Деньги на счёте, ₽', 'Готовая вода, л'].concat(s.mats.map(mt => mt.name + ' на складе, ' + (mt.unit || 'шт')), s.mats.map(mt => mt.name + ' в пути, ' + (mt.unit || 'шт')), ['Событие дня']);
       hd.forEach((t, k) => put(wsD, L(k + 1) + 3, t, { kind: 'head', wrap: true }));
       const evd = {}; res.ev.forEach(e => { if (e.kind !== 'pay') (evd[e.day] = evd[e.day] || []).push(e.label + ': ' + Math.round(e.amt).toLocaleString('ru-RU') + ' ₽'); });
       for (let x = 0; x < S.DAYS; x++) { const dt = S.dateOf(x), rr = 4 + x;
         const c = wsD.getCell('A' + rr); c.value = new Date(Date.UTC(dt.y, dt.m, dt.dom)); c.numFmt = 'dd.mm.yyyy';
-        const vals = [res.d.cash[x], res.d.fg[x]].concat(s.mats.map(mt => res.d[mt.key][x]), s.mats.map(mt => res.d[mt.key + '_way'][x]));
+        const vals = [res.d.cash[x], res.d.fg_l[x]].concat(s.mats.map(mt => res.d[mt.key][x]), s.mats.map(mt => res.d[mt.key + '_way'][x]));
         vals.forEach((v, k) => { const cc = wsD.getCell(L(k + 2) + rr); cc.value = Math.round(v); cc.numFmt = '#,##0'; });
         if (evd[x]) wsD.getCell(L(vals.length + 2) + rr).value = evd[x].join('; '); }
       wsD.getColumn(1).width = 12; for (let k = 2; k <= hd.length - 1; k++) wsD.getColumn(k).width = 18; wsD.getColumn(hd.length).width = 90;
