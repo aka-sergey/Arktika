@@ -12,7 +12,7 @@
     const doc = new JsPDF({ orientation: 'landscape', unit: 'pt', format: [W, H], compress: true });
     doc.addFileToVFS('GolosText-Regular.ttf', font.r); doc.addFont('GolosText-Regular.ttf', 'Golos', 'normal');
     doc.addFileToVFS('GolosText-SemiBold.ttf', font.b); doc.addFont('GolosText-SemiBold.ttf', 'Golos', 'bold');
-    doc.setProperties({ title: 'АРКТИКА — завод воды. Сценарий «' + d.name + '»', subject: 'Финансовая модель на 5 лет', creator: 'АРКТИКА · бизнес-игра' });
+    doc.setProperties({ title: 'АРКТИКА — завод воды. Сценарий «' + d.name + '»', subject: 'Финансовая модель на 5 лет', creator: 'АРКТИКА · финансовая модель' });
     doc.setLineJoin('round'); doc.setLineCap('round');
     const TOTAL = 8; let page = 0;
 
@@ -90,7 +90,7 @@
     const tiles = [['Вносит инвестор', mln(k.invest), k.lastInv ? 'последний взнос — ' + k.lastInv : 'взносы не нужны'],
       ['Окупаемость', k.pbN ? 'на ' + k.pbN + '-м месяце' : 'не за 5 лет', k.pbN ? k.pbLabel + ' — накопленный поток выходит в плюс' : (k.pbEst ? 'по текущему темпу — ' + k.pbEst : 'проект не выходит в плюс')],
       ['IRR проекта за 5 лет', k.irr === null ? 'нет' : pct(k.irr), 'годовых, по денежному потоку всех 60 месяцев'],
-      ['Прибыль за 5 лет', mln(k.profit), 'после налогов'], ['EBITDA за 5 лет', mln(k.ebitda), 'маржа ' + pct(k.ebm) + ' к выручке без НДС'], ['Минимум на счёте', mln(k.minCash), k.minCashDate]];
+      ['Результат за 5 лет', mln(k.profit), 'после налогов, до амортизации'], ['EBITDA за 5 лет', mln(k.ebitda), 'маржа ' + pct(k.ebm) + ' к выручке без НДС'], ['Минимум на счёте', mln(k.minCash), k.minCashDate]];
     { const gx = 16, gy = 16, tw_ = (W - 2 * MX - 2 * gx) / 3, th = 132;
       tiles.forEach((a, i) => { const x = MX + (i % 3) * (tw_ + gx), y = 104 + Math.floor(i / 3) * (th + gy); box(x, y, tw_, th, i === 1 ? C.brandSoft : C.soft, 8);
         T(a[0], x + 18, y + 30, { size: 12.5, color: C.muted }); T(fit(a[1], tw_ - 36, 31, true), x + 18, y + 76, { size: 31, bold: true, color: i === 1 && k.pbN ? C.brand : (a[1].charAt(0) === '−' ? C.red : C.ink) }); P(a[2], x + 18, y + 100, tw_ - 36, { size: 11, color: C.muted, lh: 14 }); }); }
@@ -112,7 +112,7 @@
     } else P('В этом сценарии взносы инвестора не нужны: проект с первого месяца покрывает расходы сам.', MX, 130, 600, { size: 14 });
 
     /* 4. Окупаемость */
-    slide('Окупаемость', 'Накопленный денежный поток без денег инвестора: пересёк ноль — вложения вернулись');
+    slide('Окупаемость', 'Первая выплата — ' + k.firstDate + ' · Возврат всех взносов — ' + k.investorDate + '');
     let low = 0; d.s.cum.forEach((v, i) => { if (v < d.s.cum[low]) low = i; });
     stats([['Окупаемость', k.pbN ? k.pbLabel : 'не за 5 лет', k.pbN ? 'на ' + k.pbN + '-м месяце из 60' : (k.pbEst ? 'по текущему темпу — ' + k.pbEst : ''), k.pbN ? C.brand : C.red],
       ['Самая глубокая точка', mln(d.s.cum[low]), mm[low].label], ['Накопленный поток за 5 лет', (k.cumEnd > 0 ? '+' : '') + mln(k.cumEnd), 'на конец ' + mm[n - 1].label, k.cumEnd < 0 ? C.red : C.ink], ['Вносит инвестор', mln(k.invest), k.lastInv ? 'последний взнос — ' + k.lastInv : '']], MX, 96, W - 2 * MX, 72);
@@ -127,7 +127,7 @@
 
     /* 6. Выручка, расходы, EBITDA */
     slide('Выручка, расходы и EBITDA', 'По месяцам. EBITDA — выручка без НДС минус операционные расходы, до налога на прибыль или УСН');
-    stats([['Выручка без НДС за 5 лет', mln(k.rev), ''], ['EBITDA за 5 лет', mln(k.ebitda), 'маржа ' + pct(k.ebm), k.ebitda < 0 ? C.red : C.ink], ['EBITDA в плюсе', k.ebLabel || 'не за 5 лет', k.ebLabel ? 'с этого месяца' : ''], ['Прибыль за 5 лет', mln(k.profit), 'после налогов', k.profit < 0 ? C.red : C.ink]], MX, 96, W - 2 * MX, 72);
+    stats([['Выручка без НДС за 5 лет', mln(k.rev), ''], ['EBITDA за 5 лет', mln(k.ebitda), 'маржа ' + pct(k.ebm), k.ebitda < 0 ? C.red : C.ink], ['EBITDA в плюсе', k.ebLabel || 'не за 5 лет', k.ebLabel ? 'с этого месяца' : ''], ['Результат за 5 лет', mln(k.profit), 'после налогов, до амортизации', k.profit < 0 ? C.red : C.ink]], MX, 96, W - 2 * MX, 72);
     chart(MX, 182, W - 2 * MX, 314, { n, months: mm, bars: [{ name: 'EBITDA', data: d.s.ebitda, color: C.green2, neg: '#E8A2AD' }], lines: [{ name: 'Выручка без НДС', data: d.s.rev, color: C.brand }, { name: 'Операционные расходы', data: d.s.opex, color: C.red }] });
 
     /* 7. По годам */

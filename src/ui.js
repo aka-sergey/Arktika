@@ -1,4 +1,4 @@
-/* ===== ЭКРАН ИГРЫ ===== */
+/* ===== ФИНАНСОВАЯ МОДЕЛЬ ===== */
 (function () {
   const S = window.Sim, Meta = window.Meta, N = S.N;
   let MONTHS = S.MONTHS, DAYS = S.DAYS, ENDL = MONTHS[N-1].label;
@@ -39,7 +39,7 @@
     s.batches?.some(b => +b.qty === 50 && s.utypes.some(t => t.id === b.type && +t.l === 130));
   const embeddedRef = snapshot.scenarios[referenceName] || Object.values(snapshot.scenarios).find(is150);
   let BASE_S = migrate(clone(embeddedRef)), BASE = S.sim(BASE_S);
-  let st = { s: clone(BASE_S), journal: [], saved: {}, best: null, tab: 'charts', zoom: 'm', lev: {} }, undo = [];
+  let st = { s: clone(BASE_S), journal: [], saved: {}, tab: 'summary', zoom: 'm', lev: {} }, undo = [];
   // В старом сценарии 150+50 перед февралем были три пустых месяца.
   // Сдвигаем только прежний вариант с этим префиксом и без более ранних обязательств.
   function migrateCalendar(s) {
@@ -59,7 +59,7 @@
     for (const t of s.mats) { shift(t,'first'); shift(t,'arrive1'); }
     s.contrib = Object.fromEntries(Object.entries(s.contrib).filter(([i]) => i > 3).map(([i,v]) => [i-3,v]));
   }
-  function migrate(s) { // сценарии, сохранённые прежней версией игры, приводим к новой структуре
+  function migrate(s) { // сценарии, сохранённые прежней версией модели, приводим к новой структуре
     const old = s.p || {};
     if (!s.utypes) { s.utypes = clone(TEMPLATE.utypes); if (old.units0 != null) s.utypes[0].start = old.units0; if (old.l_unit) s.utypes[0].l = old.l_unit; if (old.unit_price) s.utypes[0].price = old.unit_price;
       (s.batches || []).forEach(b => { if (b.type) return; if (b.l === s.utypes[0].l) b.type = 'A'; else { b.type = 'B'; if (b.l) s.utypes[1].l = b.l; if (b.price) s.utypes[1].price = b.price; } delete b.l; delete b.price; }); }
@@ -102,12 +102,22 @@
     BASE_S = migrate(clone(is150(ref) ? ref : embeddedRef));
     BASE = S.sim(BASE_S);
   }
+  // Срез со страницы проекта. До редактирования не меняем сохранённые расчёты.
+  const entry=/^#plan=(100|[5-9][0-9])$/.exec(location.hash||'');
+  if (entry) {
+    fresh=false;
+    st.s=clone(BASE_S);
+    st.s.p.caution=Number(entry[1])/100;
+    if(entry[1]!=='100') st.s.name='150+50 · план '+entry[1]+'%';
+    st.tab='summary';st.journal=[];
+    try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  }
   let res = current();
   /* что раскрыто на экране — хранится отдельно от сценариев */
   const UKEY = 'vodaGame.ui'; let ui = { mat: false, staff: false, miss: false, hint: false, last: {} };
   try { Object.assign(ui, JSON.parse(localStorage.getItem(UKEY) || '{}')); if (!ui.last || typeof ui.last !== 'object') ui.last = {}; } catch (e) { }
   const saveUi = () => { try { localStorage.setItem(UKEY, JSON.stringify(ui)); } catch (e) { } };
-  const persist = () => { try { localStorage.setItem(LS, JSON.stringify({ s: st.s, journal: st.journal.slice(0, 200), saved: st.saved, best: st.best, tab: st.tab, zoom: st.zoom, lev: st.lev })); } catch (e) { } };
+  const persist = () => { try { localStorage.setItem(LS, JSON.stringify({ s: st.s, journal: st.journal.slice(0, 200), saved: st.saved, tab: st.tab, zoom: st.zoom, lev: st.lev })); } catch (e) { } };
   function act(text, fn) {
     fresh = false;
     const before = res.k; undo.push(JSON.stringify({ s: st.s, journal: st.journal })); if (undo.length > 60) undo.shift();
@@ -187,63 +197,32 @@
   const heatC = t => { t = clamp(t, 0, 1); return t < 0.5 ? mix(HG, HY, t * 2) : mix(HY, HR, (t - 0.5) * 2); }, heat = t => rgb(heatC(t));
   const relL = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
   const inkOn = c => { const l = relL(c); return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? '#000000' : '#FFFFFF'; }; // тот из двух, с которым контраст выше (всегда не ниже 4,5)
-  const star = (cx, cy, r) => { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; d += (i ? 'L' : 'M') + (cx + q * Math.cos(a)).toFixed(1) + ',' + (cy + q * Math.sin(a)).toFixed(1); } return d + 'Z'; };
-  /* ---------- табло ---------- */
+  const pointMark=(x,y,r)=>`M${x-r/2} ${y}a${r/2} ${r/2} 0 1 0 ${r} 0a${r/2} ${r/2} 0 1 0 -${r} 0`;
+  // Даты проекта и движение средств инвестора показываем отдельно.
   function renderScore() {
-    const k = res.k, b = BASE.k;
-    const dInv = k.invest - b.invest, dPb = (k.paybackEst && b.paybackEst) ? k.paybackEst - b.paybackEst : 0;
-    const back = k.invest > 0 ? clamp((k.cashEnd + k.payout) / k.invest, 0, 1) : 1;
-    const status = k.paybackM ? mLabel(k.paybackM) + ' — ' + k.paybackM + '-й месяц из ' + N : 'За 5 лет не хватает ' + mln(-k.cumEnd);
-    const hint = k.paybackM ? 'Теперь снижайте бюджет' : k.paybackEst ? 'По текущему темпу окупится в ' + mLabel(k.paybackEst) : 'Проект не выходит в плюс';
-    const d = (v, good, txt) => `<span class="delta ${Math.abs(v) < 1e-9 ? '' : good ? 'good' : 'bad'}">${txt}</span>`;
-    const md = Math.abs(dInv) < 0.01 ? '' : (dInv > 0 ? '+' : '−') + mln(Math.abs(dInv)) + ' к 150+50';
-    const pd = !dPb ? '' : 'на ' + Math.abs(dPb) + ' мес. ' + (dPb < 0 ? 'раньше' : 'позже') + ' 150+50';
-    const verdict = k.paybackM ? 'Окупается' : 'Не окупается', backT = 'Деньги на счёте в конце расчёта (' + ENDL + ') плюс выплаты инвестору — к сумме вложений' + (k.payout > 0 ? '. Инвестору выплачено ' + mln(k.payout) : '');
-    const pbN = k.paybackM || k.paybackEst || 0, vals = [k.invest, pbN, k.minCash, k.profitTotal];
-    const fm = [v => `${nf1.format(v / 1e6)} <small>млн ₽</small>`, v => v ? (k.paybackM ? '' : '≈ ') + esc(mLabel(Math.round(v))) : 'нет', v => { const t = short(v), sp = t.indexOf(' '); return sp > 0 ? `${t.slice(0, sp)} <small>${t.slice(sp + 1)} ₽</small>` : `${t} <small>₽</small>`; }, v => `${nf1.format(v / 1e6)} <small>млн ₽</small>`];
-    const tiles = [
-      ['Вносит инвестор', fm[0](vals[0]), d(0, false, k.lastInvM ? 'последний взнос — ' + esc(mLabel(k.lastInvM)) : 'взносы не нужны') + (md ? d(dInv, dInv < 0, md) : '')],
-      ['Окупаемость', fm[1](vals[1]), d(0, false, k.paybackM ? 'на ' + ord(k.paybackM) + ' месяце' : k.paybackEst ? 'за пределами 5 лет' : 'проект не выходит в плюс') + (pd ? d(dPb, dPb < 0, pd) : '')],
-      ['Минимум на счёте', fm[2](vals[2]), d(k.minCash < 0 ? 1 : 0, false, esc(res.calendar.dateOf(k.minCashDay).text))],
-      ['Прибыль за 5 лет', fm[3](vals[3]), d(0, false, 'после налогов<br>EBITDA ' + mln(k.ebitdaTotal).replace(/ (?=млн|₽)/g, ' '))]];
-    const aM = v => Math.abs(v) >= 950000 ? nf1.format(Math.abs(v) / 1e6) + ' млн ₽' : nf0.format(Math.abs(v) / 1e3) + ' тыс. ₽', sM = v => (v < 0 ? '−' : '+') + aM(v);
-    const mA = res.m, sA = arr => arr.reduce((q, v) => q + (v || 0), 0), fM = v => (v < 0 ? '−' : '') + aM(v);
-    const cfA = k.cumEnd, gap = cfA - k.profitTotal, parts = [['вложения в оборудование и ремонт', -sA(mA.capex)], ['запас материалов', -sA(mA.wc)], ['отсрочка покупателей', sA(mA.receipts) - sA(mA.rev)]].filter(x => Math.abs(x[1]) >= 50000);
-    const why = 'Прибыль считает выручку по отгрузке и материалы по расходу, вложения в неё не входят. Денежный поток — это прибыль минус вложения, минус деньги, которые лежат в запасе материалов, и минус то, что покупатели ещё не оплатили.';
-    const pTitle = `Прибыль после налогов за 5 лет: ${fM(k.profitTotal)}. Денежный поток за 5 лет: ${fM(cfA)}. ${why}`;
-    const qd = `<details class="qd"><summary aria-label="Чем прибыль отличается от денежного потока" title="Чем прибыль отличается от денежного потока">?</summary><div class="pop"><dl><dt>Прибыль после налогов за 5 лет</dt><dd>${fM(k.profitTotal)}</dd><dt>Денежный поток за 5 лет</dt><dd>${fM(cfA)}</dd><dt>Разница</dt><dd>${Math.abs(gap) < 500 ? '0' : sM(gap)}</dd></dl>${parts.length ? `<p class="pp">${parts.map(x => x[0] + ' ' + sM(x[1])).join('<br>')}</p>` : ''}<p>${why}</p></div></details>`;
-    const chips = ['', '', '', ''];
-    if (mv && Date.now() - mv.t < 1500) { const f = mv.from, fpb = f.paybackM || f.paybackEst || 0, chip = (txt, good) => `<span class="mv ${good ? 'good' : 'bad'}">${txt}</span>`;
-      const dI = k.invest - f.invest, dM = (pbN && fpb) ? pbN - fpb : 0, dC = k.minCash - f.minCash, dR = k.profitTotal - (f.profitTotal || 0);
-      if (Math.abs(dI) >= 500) chips[0] = chip(dMoney(dI), dI < 0);
-      if (dM) chips[1] = chip((dM > 0 ? '+' : '−') + Math.abs(dM) + ' мес.', dM < 0); else if (!!pbN !== !!fpb) chips[1] = chip(pbN ? 'окупается' : 'не окупается', !!pbN);
-      if (Math.abs(dC) >= 500) chips[2] = chip(dMoney(dC), dC > 0);
-      if (Math.abs(dR) >= 500) chips[3] = chip(dMoney(dR), dR > 0);
-      clearTimeout(mvT); mvT = setTimeout(() => { mv = null; document.querySelectorAll('.mv').forEach(x => x.remove()); document.querySelectorAll('.sb-c.moved').forEach(x => x.classList.remove('moved')); }, Math.max(30, 1500 - (Date.now() - mv.t))); }
-    const okNow = !!k.paybackM, flip = lastOk !== null && lastOk !== okNow; lastOk = okNow;
-    $('score').innerHTML = `
-      <div class="goal ${k.paybackM ? 'ok' : ''}${flip ? ' flip' : ''}"><span class="verdict"><i class="led"></i>${verdict}</span><b>Окупить вложения с минимальным бюджетом</b><span class="status">${esc(status)}</span><span class="hint">${esc(hint)}</span>
-        <div class="debtrow" title="${esc(backT)}"><div class="debt"><i style="width:${(back * 100).toFixed(1)}%;background:${heat(1 - back)}"></i></div><span>возврат ${Math.round(back * 100)} %</span></div></div>` +
-      tiles.map((t, i) => `<div class="metric"${i === 3 ? ` title="${esc(pTitle)}"` : ''}><span class="lab">${t[0]}</span><span class="val">${t[1]}</span>${t[2]}${chips[i]}${i === 3 ? qd : ''}</div>`).join('');
-    $('sbar-in').innerHTML = `<span class="sb-st ${k.paybackM ? 'ok' : ''}"><i class="led"></i><span>${verdict}</span></span>` +
-      tiles.map((t, i) => `<span class="sb-c${chips[i] ? ' moved' : ''}" title="${i === 3 ? esc(pTitle) : t[0]}"><small><span class="l">${t[0]}</span>${chips[i]}</small><b>${t[1]}</b></span>`).join('') +
-      `<button class="btn sm" data-act="undo" id="b-undo2"${undo.length ? '' : ' disabled'} title="Отменить ход" aria-label="Отменить ход"><span aria-hidden="true">↶</span><span class="t">Отменить ход</span></button>`;
-    if (shown && shown.some((v, i) => v !== vals[i])) { const from = shown, M = document.querySelectorAll('#score .metric .val'), B = document.querySelectorAll('#sbar-in .sb-c b'), put = (i, h) => { if (M[i]) M[i].innerHTML = h; if (B[i]) B[i].innerHTML = h; };
-      tween('score', 380, e => vals.forEach((v, i) => { if (from[i] !== v && !(i === 1 && !(from[i] && v))) put(i, fm[i](from[i] + (v - from[i]) * e)); }), () => vals.forEach((v, i) => put(i, fm[i](v))), 1.5); }
-    shown = vals;
-    const ms = [
-      ['Проект окупается за 5 лет', k.paybackM > 0], ['EBITDA в плюсе в первые 3 месяца продаж', k.ebitdaM > 0 && k.ebitdaM <= st.s.p.start_m + 2],
-      ['Склад материалов без дефицита', !res.alerts.some(a => a.lvl === 'err' && /закончились/.test(a.text))], ['Без кассовых разрывов', k.minCash >= 0],
-      ['Продано всё по плану', k.lostL <= 1], ['Линия успевает', k.maxUtil <= 1.0001], ['Инвестору возвращено всё вложенное', k.payout >= k.invest && k.invest > 0]];
-    const done = ms.filter(a => a[1]).length;
-    $('missions').innerHTML = `<div class="missrow"><button type="button" class="missbtn" data-act="ui:miss" aria-expanded="${!!ui.miss}"><span class="chev">${ui.miss ? '▾' : '▸'}</span>Задания: <b>${done} из ${ms.length}</b><span class="pips" aria-hidden="true">${ms.map(a => `<i class="${a[1] ? 'on' : ''}"></i>`).join('')}</span></button>` +
-      `</div>` +
-      (ui.miss ? `<div class="misslist${reveal === 'miss' ? ' rv' : ''}">${ms.map(a => `<span class="chip ${a[1] ? 'done' : ''}"><i>${a[1] ? '✓' : ''}</i>${esc(a[0])}</span>`).join('')}</div>` : '');
+    const k=res.k, paid=Math.min(k.invest, k.payout), left=Math.max(0,k.invest-paid);
+    const date=n=>n?esc(mLabel(n)):'—';
+    const tiles=[
+      ['Взносы инвестора',mln(k.invest),k.lastInvM?'Последний взнос · '+date(k.lastInvM):'Взносов нет'],
+      ['Окупаемость проекта',k.paybackM?k.paybackM+' мес.':'За 5 лет нет',k.paybackM?date(k.paybackM):'Денежный поток проекта'],
+      ['Первая выплата',date(k.firstPayoutM),!st.s.p.payout_on?'Выплаты отключены':k.firstPayoutM?mln(res.m.payout[k.firstPayoutM-1]):'За 5 лет выплат нет'],
+      ['Возврат всех взносов',date(k.investorM),k.invest?'Остаток к возврату · '+mln(left):'Взносов нет']
+    ];
+    $('score').innerHTML=tiles.map(t=>`<div class="metric"><span class="lab">${t[0]}</span><span class="val">${t[1]}</span><span class="delta">${t[2]}</span></div>`).join('');
+    $('sbar-in').innerHTML='<a href="index.html" class="home-link">← Главная</a>'+tiles.map(t=>`<span class="sb-c"><small>${t[0]}</small><b>${t[1]}</b></span>`).join('')+
+      `<button class="btn sm" data-act="undo" id="b-undo2"${undo.length?'':' disabled'}>Отменить</button>`;
+    $('repayment').innerHTML=`<span>За 5 лет возвращено из взносов <b>${mln(paid)}</b></span>
+      <span>Выплаты сверх взносов <b>${mln(Math.max(0,k.payout-paid))}</b></span>
+      <span>На счёте завода <b>${mln(k.cashEnd)}</b></span>
+      <span>Минимум на счёте <b>${mln(k.minCash)}</b> · ${esc(res.calendar.dateOf(k.minCashDay).text)}</span>
+      <details class="terms"><summary>Условия выплат · ${k.fullM?'все очереди работают с '+date(k.fullM):'нет розлива после ввода всех очередей'}</summary>
+      <p>После последнего расширения выплаты доступны со следующего месяца, когда есть розлив. Без расширения — с начала розлива. В месяц взноса выплат нет. Сохраняются резерв и средства на обязательства ближайших трёх месяцев. Процент загрузки не ограничивает выплаты. Денежный остаток завода в возврат не включается.</p>
+      <p>Окупаемость проекта — первый месяц, после которого накопленный поток без финансирования остаётся неотрицательным. Даты и суммы — расчёт сценария. Модель направляет инвестору весь свободный остаток, включая суммы сверх его взносов.</p></details>`;
     $('alerts').innerHTML = res.alerts.map(a => `<div class="alert ${a.lvl === 'err' ? 'err' : ''}"><b>${a.lvl === 'err' ? 'Ошибка' : 'Внимание'}</b><span>${esc(a.text)}</span></div>`).join('');
   }
 
   /* ---------- лента времени ---------- */
-  let PPD = 1, curDay = null, evByDay = {}, playT = 0, drag = null, LAY = [];
+  let PPD = 1, curDay = null, evByDay = {}, drag = null, LAY = [];
   function stepPath(arr, y0, h, mn, mx, close) {
     const sy = v => (y0 + h - (v - mn) / ((mx - mn) || 1) * h).toFixed(1); let d = '', last = null;
     for (let i = 0; i < arr.length; i++) { const y = sy(arr[i]); if (y !== last) { d += (d ? 'L' : 'M') + (i * PPD).toFixed(1) + ',' + (last === null ? y : last) + 'L' + (i * PPD).toFixed(1) + ',' + y; last = y; } }
@@ -275,7 +254,7 @@
       else if (mm.m % 3 === 0) g.push(`<text x="${+x + 3}" y="13" class="${mm.m === 0 ? 't-ink t-b' : ''}">${mm.m === 0 ? mm.y : mm.short}</text>`); });
     if (st.zoom !== 'm') for (let x = 0; x < DAYS; x++) { const dt = res.calendar.dateOf(x); if (st.zoom === 'd') g.push(`<text x="${X(x) + PPD / 2}" y="27" text-anchor="middle" style="font-size:9px">${dt.dom}</text>`); else if ((x % 7) === 0) g.push(`<line x1="${X(x)}" x2="${X(x)}" y1="18" y2="24" stroke="var(--line)"/>`); }
     const dia = (day, col, title) => { const x = X(day) + PPD / 2, yy = 36; return `<path d="M${x},${yy - 6}l6,6l-6,6l-6,-6z" fill="${col}"><title>${esc(title)}</title></path>`; };
-    const starAt = (day, title) => `<path d="${star(X(day) + PPD / 2, 35.5, 8)}" fill="var(--brand)" stroke="var(--surface)" stroke-width="1"><title>${esc(title)}</title></path>`;
+    const starAt = (day, title) => `<path d="${pointMark(X(day) + PPD / 2, 35.5, 8)}" fill="var(--brand)" stroke="var(--surface)" stroke-width="1"><title>${esc(title)}</title></path>`;
     g.push(dia(res.calendar.dayOf(s.p.start_m, 1), 'var(--ink)', 'Старт продаж: ' + mLabel(s.p.start_m)));
     if (res.k.ebitdaM) g.push(dia(res.calendar.dayOf(res.k.ebitdaM, 15), 'var(--brand)', 'EBITDA в плюсе с ' + mLabel(res.k.ebitdaM)));
     if (res.k.paybackM) g.push(starAt(res.calendar.dayOf(res.k.paybackM, 28), 'Окупаемость: ' + mLabel(res.k.paybackM)));
@@ -332,7 +311,7 @@
       : `<div style="top:${l.y + 2}px"${l.tip ? ` title="${esc(l.tip)}"` : ''}><b>${esc(l.t)}</b><span>${esc(l.s)}</span></div>`).join('');
     $('draghint').hidden = !!ui.hint;
     $('legend').innerHTML = [['var(--brand)', 'деньги и мощность'], ['var(--capex)', 'оплата оборудования'], ['var(--water)', 'материалы и оплата партий'], ['var(--office)', ui.staff ? 'офис' : 'люди']].map(a => `<span><i style="background:${a[0]}"></i>${a[1]}</span>`).join('') +
-      [['var(--ink)', '◆', 'старт продаж'], ['var(--brand)', '◆', 'EBITDA в плюсе'], ['var(--brand)', '★', 'окупаемость'], ['var(--brand)', '▲', 'взнос инвестора, млн ₽'], ['var(--ink)', '▼', 'возврат инвестору']].map(a => `<span><b style="color:${a[0]}">${a[1]}</b>${a[2]}</span>`).join('') + (!ui.mat && matsOn(s).some(mt => amin(d[mt.key]) < -0.5) ? '<span><i style="background:var(--red)"></i>месяц с дефицитом</span>' : '') + (ui.mat ? '<span>пунктир — материалы в пути</span>' : '');
+      [['var(--ink)', '◆', 'старт продаж'], ['var(--brand)', '◆', 'EBITDA в плюсе'], ['var(--brand)', '●', 'окупаемость'], ['var(--brand)', '▲', 'взнос инвестора, млн ₽'], ['var(--ink)', '▼', 'возврат инвестору']].map(a => `<span><b style="color:${a[0]}">${a[1]}</b>${a[2]}</span>`).join('') + (!ui.mat && matsOn(s).some(mt => amin(d[mt.key]) < -0.5) ? '<span><i style="background:var(--red)"></i>месяц с дефицитом</span>' : '') + (ui.mat ? '<span>пунктир — материалы в пути</span>' : '');
     ['m', 'w', 'd'].forEach(z => $('z-' + z).setAttribute('aria-pressed', String(st.zoom === z)));
     const canScroll = W > avail + 2; $('b-left').hidden = $('b-right').hidden = !canScroll; $('tl-svg').classList.toggle('scrollable', canScroll);
     if (curDay != null) showTip(curDay);
@@ -349,23 +328,20 @@
     if (follow) { if (x > sc.scrollLeft + sc.clientWidth - 60 || x < sc.scrollLeft) sc.scrollLeft = Math.max(0, x - sc.clientWidth / 2); }
     let left = x + 14; if (left + 262 > sc.scrollLeft + sc.clientWidth) left = x - 264; tip.style.left = Math.max(sc.scrollLeft + 4, left) + 'px';
   }
-  function stopPlay() { clearInterval(playT); playT = 0; $('b-play').textContent = '► Проиграть'; }
-  function play() { if (playT) { stopPlay(); return; } let day = (curDay == null || curDay >= DAYS - 2) ? 0 : curDay; const step = st.zoom === 'd' ? 1 : st.zoom === 'w' ? 2 : 8;
-    $('b-play').textContent = '❚❚ Пауза'; playT = setInterval(() => { day += step; if (day >= DAYS) { stopPlay(); return; } showTip(day, true); }, 45); }
   function dayAt(e) { const svg = $('tl-svg').firstChild; return clamp(Math.floor((e.clientX - svg.getBoundingClientRect().left) / PPD), 0, DAYS - 1); }
   function initTimelineEvents() {
     const host = $('tl-svg');
     const sc = $('tl-scroll'); let pan = null;
     host.addEventListener('pointerdown', e => { const t = e.target.closest('[data-drag]');
-      if (!t) { if (e.pointerType !== 'touch' && e.button === 0 && sc.scrollWidth > sc.clientWidth + 2) { pan = { x0: e.clientX, sl: sc.scrollLeft, moved: false }; try { host.setPointerCapture(e.pointerId); } catch (x) { } stopPlay(); } return; } const a = t.dataset.drag.split(':'); drag = { kind: a[0], id: a[1], part: a[2], m0: res.calendar.dateOf(dayAt(e)).i, month: null }; try { host.setPointerCapture(e.pointerId); } catch (x) { } e.preventDefault(); stopPlay(); });
+      if (!t) { if (e.pointerType !== 'touch' && e.button === 0 && sc.scrollWidth > sc.clientWidth + 2) { pan = { x0: e.clientX, sl: sc.scrollLeft, moved: false }; try { host.setPointerCapture(e.pointerId); } catch (x) { }  } return; } const a = t.dataset.drag.split(':'); drag = { kind: a[0], id: a[1], part: a[2], m0: res.calendar.dateOf(dayAt(e)).i, month: null }; try { host.setPointerCapture(e.pointerId); } catch (x) { } e.preventDefault();  });
     host.addEventListener('pointermove', e => { if (!host.firstChild) return;
       if (pan) { const dx = e.clientX - pan.x0; if (Math.abs(dx) > 3) { pan.moved = true; host.classList.add('panning'); $('tip').hidden = true; } if (pan.moved) sc.scrollLeft = pan.sl - dx; return; }
       const day = dayAt(e);
       if (drag) { drag.month = res.calendar.dateOf(day).i; const cur = $('cur'), x = MONTHS[drag.month - 1].d0 * PPD; cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.setAttribute('opacity', '1'); const tip = $('tip'); tip.innerHTML = '<h4>Перенести на ' + esc(mLabel(drag.month)) + '</h4>'; tip.hidden = false; tip.style.left = Math.max($('tl-scroll').scrollLeft + 4, x + 12) + 'px'; }
-      else if (!playT) showTip(day); });
+      else showTip(day); });
     const end = () => { if (pan) { pan = null; host.classList.remove('panning'); return; } if (!drag) return; const dg = drag; drag = null; if (dg.month && dg.month !== dg.m0) applyDrag(dg); else $('tip').hidden = true; };
     host.addEventListener('pointerup', end); host.addEventListener('pointercancel', () => { drag = null; pan = null; host.classList.remove('panning'); });
-    host.addEventListener('pointerleave', () => { if (!playT && !drag) { $('tip').hidden = true; const c = $('cur'); if (c) c.setAttribute('opacity', '0'); curDay = null; } });
+    host.addEventListener('pointerleave', () => { if (!drag) { $('tip').hidden = true; const c = $('cur'); if (c) c.setAttribute('opacity', '0'); curDay = null; } });
     let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(renderTimeline, 150); });
   }
   function applyDrag(dg) {
@@ -378,7 +354,7 @@
   }
 
   /* ---------- вкладки ---------- */
-  const TABS = [['summary', 'Резюме'], ['charts', 'Графики'], ['price', 'Структура цены'], ['stress', 'Стресс-тест'], ['people', 'Люди'], ['capex', 'Вложения'], ['units', 'Установки и линия'], ['sales', 'Продажи и цены'], ['bottle', 'Бутылка и упаковка'], ['stock', 'Склад и паллеты'], ['costs', 'Расходы'], ['money', 'Налоги и инвестор'], ['levers', 'Рычаги'], ['scn', 'Сценарии'], ['journal', 'Журнал'], ['rules', 'Правила игры']];
+  const TABS = [['summary', 'Резюме'], ['charts', 'Графики'], ['price', 'Структура цены'], ['stress', 'Стресс-тест'], ['people', 'Люди'], ['capex', 'Вложения'], ['units', 'Установки и линия'], ['sales', 'Продажи и цены'], ['bottle', 'Бутылка и упаковка'], ['stock', 'Склад и паллеты'], ['costs', 'Расходы'], ['money', 'Налоги и инвестор'], ['levers', 'Чувствительность'], ['scn', 'Сценарии'], ['journal', 'Журнал'], ['rules', 'Методика расчёта']];
   const CATS = ['Линии розлива', 'Установки очистки', 'Ремонт', 'Вспомогательное оборудование цеха', 'Пресс-формы', 'Техника и мебель', 'Разрешения и бренд', 'Прочее'];
   const BT = S.FMT.map(f => [f[0], f[2], f[1]]); // форматы бутылки: ключ, подпись, литров
   const byF = (p, pre) => BT.map(b => +p[pre + b[0]] || 0), sumA = a => a.reduce((q, v) => q + v, 0), notSold = '<span class="tag">не продаётся</span>';
@@ -509,8 +485,8 @@
   const pbTxt = kk => kk.paybackM ? mLabel(kk.paybackM) : kk.paybackEst ? '≈ ' + mLabel(kk.paybackEst) : 'нет';
   function summaryData() { const k = res.k, sp = S.investSplit(st.s, res);
     // показатель: [название, значение, вид ('pct' — проценты)]
-    const kpi = [['Вносит инвестор, ₽', k.invest], ['Полная мощность', k.fullM ? mLabel(k.fullM) : 'не достигнута'], ['Первая выплата', k.firstPayoutM ? mLabel(k.firstPayoutM) : '—'], ['Возврат всех взносов', k.investorM ? mLabel(k.investorM) : '—'], ['Последний взнос инвестора', k.lastInvM ? mLabel(k.lastInvM) : 'не требуется'], ['Окупаемость', pbTxt(k)], ['Окупаемость, на каком месяце', k.paybackM ? k.paybackM : 'за пределами 5 лет'], ['IRR проекта за 5 лет, годовых', k.irr, 'pct'], ['Пиковая потребность в деньгах, ₽', k.peak], ['Накопленный поток за 5 лет, ₽', k.cumEnd],
-      ['EBITDA за 5 лет, ₽', k.ebitdaTotal], ['Маржинальность по EBITDA за 5 лет', k.ebm, 'pct'], ['Прибыль после налогов за 5 лет, ₽', k.profitTotal],
+    const kpi = [['Вносит инвестор, ₽', k.invest], ['Начало работы всех очередей', k.fullM ? mLabel(k.fullM) : 'за горизонтом'], ['Первая выплата', k.firstPayoutM ? mLabel(k.firstPayoutM) : '—'], ['Возврат всех взносов', k.investorM ? mLabel(k.investorM) : '—'], ['Последний взнос инвестора', k.lastInvM ? mLabel(k.lastInvM) : 'не требуется'], ['Окупаемость', pbTxt(k)], ['Окупаемость, на каком месяце', k.paybackM ? k.paybackM : 'за пределами 5 лет'], ['IRR проекта за 5 лет, годовых', k.irr, 'pct'], ['Пиковая потребность в деньгах, ₽', k.peak], ['Накопленный поток за 5 лет, ₽', k.cumEnd],
+      ['EBITDA за 5 лет, ₽', k.ebitdaTotal], ['Маржинальность по EBITDA за 5 лет', k.ebm, 'pct'], ['После налогов до амортизации за 5 лет, ₽', k.profitTotal],
       ['Вложения в основные средства с резервом за 5 лет, ₽', k.capexTotal], ['Зарплаты с взносами за 5 лет, ₽', k.fotTotal], ['Минимум на счёте, ₽', k.minCash], ['Людей в штате, максимум', k.headMax]];
     // по годам: [год, месяцев, выручка без НДС, EBITDA, маржа, прибыль, поток, накопленный поток]
     let acc = 0; const years = k.years.map(y => { acc += y.cf; return [y.y, y.n, y.rev, y.ebitda, y.ebm, y.profit, y.cf, acc]; });
@@ -537,7 +513,7 @@
     const kpiTable = `<h3>Показатели сценария</h3><div class="tbl"><table class="kpit"><thead><tr><th>Показатель</th><th class="r">Значение</th></tr></thead><tbody>` +
         sd.kpi.map(r => { const pct = r[2] === 'pct', num = typeof r[1] === 'number', money = /₽/.test(r[0]);
           return `<tr><td>${esc(r[0].replace(', ₽', ''))}</td><td class="r">${(pct ? pc(r[1]) : money ? mln(r[1]) : num ? pcs(r[1]) : esc(r[1])).replace('-', '−')}</td></tr>`; }).join('') + `</tbody></table></div>
-      <p class="tnote2">Расчёт идёт 5 лет — ${N} месяцев, с ${MONTHS[0].label} по ${ENDL}. IRR — годовая доходность проекта по денежному потоку всех ${N} месяцев. EBITDA — выручка без НДС минус операционные расходы, до налога (УСН, а на общем режиме — налога на прибыль). Маржинальность — EBITDA к выручке без НДС.</p>`;
+      <p class="tnote2">Расчёт идёт 5 лет — ${N} месяцев, с ${MONTHS[0].label} по ${ENDL}. IRR — годовая доходность проекта по денежному потоку всех ${N} месяцев. EBITDA — выручка без НДС минус операционные расходы, до налога (УСН, а на общем режиме — налога на прибыль). Маржинальность — EBITDA к выручке без НДС. Прибыль в итогах и по годам показана после налогов до амортизации. В структуре цены амортизация выделена отдельно.</p>`;
     const sg = v => mln(v).replace('-', '−');
     const yearTable = `<h3>По годам</h3><div class="tbl"><table class="yrt"><thead><tr><th>Год</th><th class="r">Месяцев</th><th class="r">Выручка без НДС</th><th class="r">EBITDA</th><th class="r">Маржа</th><th class="r">Прибыль после налогов</th><th class="r">Денежный поток</th><th class="r">Накопленный поток</th></tr></thead><tbody>` +
         sd.years.map(y => `<tr${k.paybackM && MONTHS[k.paybackM - 1].y === y[0] ? ' class="pb"' : ''}><td><b>${y[0]}</b>${k.paybackM && MONTHS[k.paybackM - 1].y === y[0] ? ' <small>окупаемость</small>' : ''}</td><td class="r calc">${y[1]}</td><td class="r">${sg(y[2])}</td><td class="r">${sg(y[3])}</td><td class="r calc">${y[2] > 0 ? pc(y[4]).replace('-', '−') : '—'}</td><td class="r">${sg(y[5])}</td><td class="r">${sg(y[6])}</td><td class="r">${sg(y[7])}</td></tr>`).join('') +
@@ -592,7 +568,7 @@
     cf.forEach((v, i) => { g += `<rect x="${X(i) - bw / 2}" y="${Math.min(Y(v), y0)}" width="${bw}" height="${Math.max(1, Math.abs(Y(v) - y0))}" fill="${v >= 0 ? 'var(--brand)' : 'var(--red)'}" opacity=".5"/>`; });
     g += `<g filter="url(#glow)"><path class="pl" d="${line}" fill="none" stroke="var(--brand)" stroke-width="2.4" stroke-linejoin="round" clip-path="url(#cpos)"/><path class="pl" d="${line}" fill="none" stroke="var(--red)" stroke-width="2.4" stroke-linejoin="round" clip-path="url(#cneg)"/></g>`;
     const pi = cum.indexOf(Math.min(...cum)); if (cum[pi] < 0) g += `<circle cx="${X(pi)}" cy="${Y(cum[pi])}" r="5" fill="var(--red)"/><text x="${X(pi) + 12}" y="${Y(cum[pi]) - 12}" class="t-ink t-b">Дно: −${mln(-cum[pi])}, ${mLabel(pi + 1)}</text>`;
-    if (k.paybackM) { const i = k.paybackM - 1; g += `<path d="${star(X(i), y0, 11)}" fill="var(--brand)" stroke="var(--ink)" stroke-width="1.2"/><text x="${X(i)}" y="${y0 - 16}" text-anchor="middle" class="t-ink t-b">Окупаемость: ${mLabel(k.paybackM)}</text>`; }
+    if (k.paybackM) { const i = k.paybackM - 1; g += `<path d="${pointMark(X(i), y0, 11)}" fill="var(--brand)" stroke="var(--ink)" stroke-width="1.2"/><text x="${X(i)}" y="${y0 - 16}" text-anchor="middle" class="t-ink t-b">Окупаемость: ${mLabel(k.paybackM)}</text>`; }
     else g += `<text x="${W - R - 4}" y="${Y(cum[N - 1]) - 10}" text-anchor="end" class="t-ink t-b">${ENDL}: −${mln(-cum[N - 1])}${k.paybackEst ? '; по темпу окупится ≈ ' + mLabel(k.paybackEst) : ''}</text>`;
     cum.forEach((v, i) => { g += `<rect x="${X(i) - pw / N / 2}" y="${T}" width="${pw / N}" height="${ph}" fill="transparent"><title>${mm_(i)}: накоплено ${v < 0 ? '−' : '+'}${mln(Math.abs(v))}, за месяц ${cf[i] < 0 ? '−' : '+'}${mln(Math.abs(cf[i]))}</title></rect>`; });
     const upto = (st.tmAll || !k.lastInvM) ? N : k.lastInvM, items = spend(upto, st.s, res), tot = items.reduce((a, b) => a + b[2], 0);
@@ -767,7 +743,7 @@
         <td class="r">${lim.kT != null ? sxR(rr * lim.kT) : '—'}</td><td class="r calc">${lim.k0 != null ? sxR(rr * lim.k0) : '—'}</td><td class="r calc">${zr != null ? sxR(zr) : '—'}</td></tr>`; }).join('') + `</tbody></table></div>
       <p class="tnote2">Три правых столбца — минимальные цены на полке. «На уровне ${T} мес.» и «Проект в ноль» — все цены снижены в одной пропорции, пока кейс окупается за ${T} ${plur(T, 'месяц', 'месяца', 'месяцев')} или хотя бы возвращает вложения за 5 лет. «Бутылка в ноль» — цена, при которой сама эта бутылка перестаёт приносить прибыль при полной себестоимости (пятый год, остальные цены на максимуме).</p>`;
     const common = `<div class="grps"><section class="grp"><h4>Канал продаж</h4>${hasG ? rng('sx-mg', 'mg', o.mg, mixed ? 'Маржа канала, стекло' : 'Маржа канала') : ''}${hasP ? rng('sx-mp', 'mp', o.mp, mixed ? 'Маржа канала, ПЭТ' : 'Маржа канала') : ''}
-        <div class="fr"><label for="sx-T">Кейс должен окупиться за<small>Считается от старта проекта, как на табло</small></label><div class="in">${inp('sx-T', 'T', o.T, 'int', 'мес')}</div></div></section>
+        <div class="fr"><label for="sx-T">Целевой срок окупаемости<small>Считается от старта проекта, как в сводке</small></label><div class="in">${inp('sx-T', 'T', o.T, 'int', 'мес')}</div></div></section>
       <section class="grp"><h4>Тара в стресс-тесте</h4>${hasG ? `<div class="fr"><label for="sx-gcap">Крышка для стекла<small>В сценарии сейчас ${sx1(+p.gcap || 0)} ₽</small></label><div class="in">${inp('sx-gcap', 'gcap', o.gcap, 'dec1', '₽')}</div></div>` : ''}
         ${hasP ? `<div class="fr"><label for="sx-pf">ПЭТ-преформа<small>В сценарии сейчас ${nf0.format(p.pf_kg)} ₽ за кг</small></label><div class="in">${inp('sx-pf', 'pf_kg', o.pf_kg, 'int', '₽/кг')}</div></div><div class="fr"><label for="sx-pcap">Крышка ПЭТ</label><div class="in">${inp('sx-pcap', 'pcap', o.pcap, 'dec2', '₽')}</div></div>` : ''}
         ${hasG ? `<p class="tnote2">Цены стеклянных бутылок — в таблице выше. В сценарии сейчас: ${SK.filter(z => z.mat === 'g').map(z => sxName(z, false) + ' — ' + sx1(+p['gb' + z.f[0]] || 0) + ' ₽').join(', ')}.</p>` : ''}</section></div>`;
@@ -787,7 +763,7 @@
       <p><b class="lead">Откуда цены по умолчанию.</b> Цена на полке, пока вы её не вписали, взята такой, чтобы наша цена получилась как в сценарии. Стеклянные бутылки ${S.FMT.map(f => S.SGB[f[0]]).join(' / ')} ₽, крышка 7 ₽; маржа канала 45 % для стекла и 35 % для ПЭТ — предположение, впишите свои.</p></div>`;
     return head + `<h3>Вводные</h3>` + bottles + common + slider + `<div id="stx-out">${stxOut(o)}</div>
       <div class="row"><button type="button" class="btn sm" id="sx-grid" data-act="sxgrid" aria-expanded="${!!C.gridOn}">${C.gridOn ? 'Скрыть таблицу' : 'Таблица: цены × маржа канала'}</button><button type="button" class="btn sm" id="sx-apply" data-act="sxapply">Перенести в сценарий</button><button type="button" class="btn sm" id="sx-reset" data-act="sxreset"${s.stress ? '' : ' disabled'}>Сбросить вводные</button></div>
-      <p class="tnote2">«Перенести в сценарий» записывает в сценарий цены тары, цены на полке на выбранном уровне и отпускные цены с НДС ${sxP(lastRate)} — по ставке последнего месяца расчёта. Сценарий держит постоянной цену с НДС, а стресс-тест — цену без НДС, поэтому в месяцы, когда наш НДС ниже, сценарий получает с бутылки больше и окупится раньше, чем показано здесь. Ход можно отменить.</p>${grid}
+      <p class="tnote2">«Перенести в сценарий» записывает в сценарий цены тары, цены на полке на выбранном уровне и отпускные цены с НДС ${sxP(lastRate)} — по ставке последнего месяца расчёта. Сценарий держит постоянной цену с НДС, а стресс-тест — цену без НДС, поэтому в месяцы, когда наш НДС ниже, сценарий получает с бутылки больше и окупится раньше, чем показано здесь. Изменение можно отменить.</p>${grid}
       <h3>Как посчитано</h3>${notes}`;
   }
   function panel() {
@@ -915,7 +891,7 @@
     }
     if (t === 'money') {
       const lastM = Math.min(N, Math.max(6, k.lastInvM + 1));
-      return intro(`Игра сама считает взносы инвестора так, чтобы на счёте оставался неснижаемый остаток.`, `<p>Когда деньги реально внесены — впишите факт, план пересчитается.</p>`) + `
+      return intro(`Модель рассчитывает взносы инвестора так, чтобы на счёте оставался неснижаемый остаток.`, `<p>Когда деньги реально внесены — впишите факт, план пересчитается.</p>`) + `
       <div class="tbl"><table><thead><tr><th>Месяц</th><th class="r">Внести по плану, ₽</th><th class="r">Уже внесено — факт, ₽</th><th class="r">Внесено накоплено, ₽</th></tr></thead><tbody>` +
         MONTHS.slice(0, lastM).map(mm => `<tr><td>${mm.label}</td><td class="r calc">${m.need[mm.i - 1] > 0 ? nf0.format(m.need[mm.i - 1]) : '—'}</td><td class="n">${num('ct-' + mm.i, 'contrib:' + mm.i, m.contrib[mm.i - 1] || '', 'money')}</td><td class="r calc">${nf0.format(m.inv_cum[mm.i - 1])}</td></tr>`).join('') +
         `</tbody><tfoot><tr><td>Всего</td><td class="r">${rub(m.need.reduce((a, b) => a + b, 0))}</td><td class="r">${rub(m.contrib.reduce((a, b) => a + b, 0))}</td><td class="r">${rub(k.invest)}</td></tr></tfoot></table></div>${fields('tax')}`;
@@ -923,7 +899,7 @@
     if (t === 'levers') {
       const pbOf = r => r.pb || r.est || 9999, rows = LEVERS.map((lv, i) => levCalc(i, levVal(i), s, k)).sort((a, b) => (b.dCum - a.dCum) || (pbOf(a) - pbOf(b)));
       LEVMX = Math.max(1, ...rows.map(r => Math.abs(r.dCum)));
-      return intro(`Что сильнее всего сдвигает результат. Впишите своё значение и нажмите «Применить».`, `<p>Полоса и число рядом показывают, на сколько изменится накопленный денежный поток за 5 лет (к ${ENDL}) от текущего сценария. «Экономия» в колонке бюджета — на сколько меньше внесёт инвестор. Строки пересчитываются, пока вы набираете значение, а порядок обновляется, когда вы выходите из поля. «Применить» делает ход, его можно отменить.</p>`) + `
+      return intro(`Что сильнее всего сдвигает результат. Впишите своё значение и нажмите «Применить».`, `<p>Полоса и число рядом показывают, на сколько изменится накопленный денежный поток за 5 лет (к ${ENDL}) от текущего сценария. «Экономия» в колонке бюджета — на сколько меньше внесёт инвестор. Строки пересчитываются, пока вы набираете значение, а порядок обновляется, когда вы выходите из поля. «Применить» обновляет сценарий. Изменение можно отменить.</p>`) + `
       <div><div class="lever hd"><span>Рычаг</span><span>Значение</span><span>К потоку за 5 лет</span><span>Бюджет инвестора</span><span>Окупаемость</span><span>Применить</span></div>` +
         rows.map(r => { const cl = levCells(r); return `<div class="lever" data-lev="${r.i}"><span>${esc(r.lv.a(s))}</span><span class="in">${num('lv-' + r.i, 'lev:' + r.i, levVal(r.i), 'dec1')}<span class="u">${r.lv.u}</span></span><span class="lb">${cl.bar}</span><span class="li">${cl.inv}</span><span class="lp">${cl.pb}</span><button class="btn sm" data-act="lever:${r.i}">Применить</button></div>`; }).join('') + '</div>';
     }
@@ -941,13 +917,13 @@
       const pbT = x => x.pb ? esc(mLabel(x.pb)) : x.est ? '≈ ' + esc(mLabel(x.est)) : 'нет', adm = lsGet('vodaGame.admin');
       const anyAuthor = remote.items.some(hasAuthor);
       const web = !remote.on ? '' : `<h3>Сценарии участников — сохранены на сайте, видят все</h3>
-      <p>Чтобы опубликовать свой: «Сохранить сценарий» наверху → впишите название → «Опубликовать на сайте». Чужой сценарий можно открыть и играть от него; изменить или удалить его нельзя, можно опубликовать свой вариант рядом.</p>
+      <p>Чтобы опубликовать свой: «Сохранить сценарий» наверху → впишите название → «Опубликовать на сайте». Чужой сценарий можно открыть и работать со своей копией; изменить или удалить его нельзя, можно опубликовать свой вариант рядом.</p>
       ${pubUrl ? `<div class="row"><code id="puburl" class="linkbox">${esc(pubUrl)}</code><button class="btn sm" data-act="copypub">Скопировать ссылку</button></div>` : ''}
       <div class="tbl"><table><thead><tr><th>Сценарий</th>${anyAuthor ? '<th>Автор</th>' : ''}<th>Когда</th><th class="r">Вносит инвестор</th><th>Окупаемость</th><th></th></tr></thead><tbody>` +
         (remote.items.length ? remote.items.map(x => `<tr><td>${esc(x.name)}</td>${anyAuthor ? `<td>${hasAuthor(x) ? esc(x.author) : ''}</td>` : ''}<td class="calc">${esc(new Date(x.created).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</td><td class="r">${mln(x.invest || 0)}</td><td>${pbT(x)}</td><td style="white-space:nowrap"><button class="btn sm" data-act="open:web:${esc(x.id)}">Открыть</button>${remote.canHide && adm ? ` <button class="btn sm" data-act="webdel:${esc(x.id)}">Убрать</button>` : ''}</td></tr>`).join('') : `<tr><td colspan="${anyAuthor ? 6 : 5}" class="calc">Пока никто ничего не опубликовал. Будьте первым.</td></tr>`) + `</tbody></table></div>
       ${remote.canHide ? `<div class="row"><input id="admcode" type="password" autocomplete="off" placeholder="Код владельца — чтобы убирать сценарии" style="max-width:320px;flex:1" value="${esc(adm)}" aria-label="Код владельца"><button class="btn sm" data-act="admsave">Запомнить</button></div>` : ''}`;
       const fileBlock = (remote.on && !pub.length) ? '' : `<h3>Общие сценарии из файла — видят все, кто открыл ссылку</h3>
-      <p>Лежат в файле <code>scenarios.json</code> рядом со страницей. Любой посетитель может открыть общий сценарий и играть от него; его правки остаются только у него.${IN_CLAUDE ? '' : ' У новых посетителей открывается 150+50. К нему можно вернуться через меню «Ещё действия». Порядок списка на выбор эталона не влияет. Порядок меняется перетаскиванием за точки слева; в том же порядке сценарии стоят в списке выбора наверху. Перетаскивание, карандаш и корзина меняют файл для всех — для этого нужен токен GitHub (внизу страницы).'}${sharedAt ? ' Обновлено: ' + esc(new Date(sharedAt).toLocaleString('ru-RU')) + '.' : ''}</p>
+      <p>Лежат в файле <code>scenarios.json</code> рядом со страницей. Любой посетитель может открыть общий сценарий и работать со своей копией; его правки остаются только у него.${IN_CLAUDE ? '' : ' У новых посетителей открывается 150+50. К нему можно вернуться через меню «Ещё действия». Порядок списка на выбор эталона не влияет. Порядок меняется перетаскиванием за точки слева; в том же порядке сценарии стоят в списке выбора наверху. Перетаскивание, карандаш и корзина меняют файл для всех — для этого нужен токен GitHub (внизу страницы).'}${sharedAt ? ' Обновлено: ' + esc(new Date(sharedAt).toLocaleString('ru-RU')) + '.' : ''}</p>
       <div class="tbl"><table>${head}<tbody>` + (pub.length ? pub.map(n => row(n, S.sim(shared[n]).k, `<button class="btn sm" data-act="open:pub:${esc(n)}">Открыть</button>${IN_CLAUDE ? '' : tools('pub', n)}`, nameCell('pub', n), IN_CLAUDE ? '' : 'pub')).join('') : '<tr><td colspan="7" class="calc">Общих сценариев пока нет.</td></tr>') + `</tbody></table></div>`;
       return web + fileBlock + `<h3>Мои сценарии — только в этом браузере</h3>
       <div class="tbl"><table>${head}<tbody>${row('Сейчас на экране: ' + s.name, k, '')}` + mine.map(n => row(n, S.sim(st.saved[n]).k, `<button class="btn sm" data-act="open:my:${esc(n)}">Открыть</button>${!IN_CLAUDE && !remote.on ? ` <button class="btn sm" data-act="pub1:${esc(n)}">Сделать общим</button>` : ''}${tools('my', n)}`, nameCell('my', n), 'my')).join('') + `</tbody></table></div>
@@ -959,27 +935,26 @@
       <p>Без токена тоже можно: «Скачать мои сценарии файлом», переименовать файл в <code>scenarios.json</code> и загрузить в репозиторий через «Add file → Upload files».</p>`);
     }
     if (t === 'journal') {
-      return `<p>Каждый ход записывается: что изменили и как это сдвинуло бюджет и окупаемость. Журнал уходит в Excel отдельным листом.</p>` +
-        (st.journal.length ? `<div><div class="jr hd"><span>Когда</span><span>Что изменили</span><span>Бюджет инвестора</span><span>Окупаемость</span></div>` + st.journal.map(j => `<div class="jr"><span>${esc(j.t)}</span><span>${esc(j.text)}</span><span class="delta ${Math.abs(j.dInv) < 1 ? '' : j.dInv < 0 ? 'good' : 'bad'}">${Math.abs(j.dInv) < 1 ? 'без изменений' : (j.dInv > 0 ? '+' : '−') + mln(Math.abs(j.dInv))}</span><span class="delta ${!j.dPb ? '' : j.dPb < 0 ? 'good' : 'bad'}">${!j.dPb ? (j.pbNow && !j.pbWas ? 'появилась' : !j.pbNow && j.pbWas ? 'пропала' : 'та же') : (j.dPb < 0 ? 'раньше на ' + (-j.dPb) : 'позже на ' + j.dPb) + ' мес.'}</span></div>`).join('') + `</div><div class="row"><button class="btn sm" data-act="clearj">Очистить журнал</button></div>` : '<p>Пока ходов нет. Измените что-нибудь — запись появится здесь.</p>');
+      return `<p>Здесь сохраняется история изменений бюджета и окупаемости. Журнал уходит в Excel отдельным листом.</p>` +
+        (st.journal.length ? `<div><div class="jr hd"><span>Когда</span><span>Что изменили</span><span>Бюджет инвестора</span><span>Окупаемость</span></div>` + st.journal.map(j => `<div class="jr"><span>${esc(j.t)}</span><span>${esc(j.text)}</span><span class="delta ${Math.abs(j.dInv) < 1 ? '' : j.dInv < 0 ? 'good' : 'bad'}">${Math.abs(j.dInv) < 1 ? 'без изменений' : (j.dInv > 0 ? '+' : '−') + mln(Math.abs(j.dInv))}</span><span class="delta ${!j.dPb ? '' : j.dPb < 0 ? 'good' : 'bad'}">${!j.dPb ? (j.pbNow && !j.pbWas ? 'появилась' : !j.pbNow && j.pbWas ? 'пропала' : 'та же') : (j.dPb < 0 ? 'раньше на ' + (-j.dPb) : 'позже на ' + j.dPb) + ' мес.'}</span></div>`).join('') + `</div><div class="row"><button class="btn sm" data-act="clearj">Очистить журнал</button></div>` : '<p>Изменений пока нет.</p>');
     }
     return RULES();
   }
   const RULES = () => `<div class="rules">
-    <div><h3>Цель</h3><p>Вы строите завод АРКТИКА и ведёте его 5 лет — 60 месяцев, с ${MONTHS[0].label} по ${ENDL}. Задача — чтобы проект вернул вложенное, а инвестор внёс как можно меньше. Табло наверху показывает оба числа и на каком месяце проект окупается.</p></div>
-    <div><h3>Как играть</h3><ol><li>Посмотрите на ленту: когда уходят деньги, когда кончается запас, когда начинаются продажи.</li><li>Сделайте ход: поменяйте цифру во вкладке или перетащите элемент на ленте.</li><li>Табло покажет, что стало с бюджетом и окупаемостью. Ход записан в журнал.</li><li>Не понравилось — «Отменить ход». Понравилось — «Сохранить сценарий» под именем.</li><li>Вкладка «Рычаги» подсказывает, какой ход сейчас даёт больше всего; значение рычага можно вписать своё.</li></ol></div>
+    <div><h3>Горизонт расчёта</h3><p>60 месяцев, с ${MONTHS[0].label} по ${ENDL}. Все суммы отражают выбранный сценарий. Для проверки измените предпосылки, сопоставьте результаты и изучите движение средств по дням в календаре.</p></div>
     <div><h3>Что можно менять</h3><ul><li><b>Резюме</b> — на что идут деньги инвестора (вложения и расходы до самоокупаемости), итоги по годам и главные показатели сценария.</li><li><b>Структура цены</b> — из чего складывается цена каждой бутылки: тара по строкам, расходы завода, налоги, прибыль и наценка сети. Здесь же вписываются отпускная цена и цена на полке.</li><li><b>Стресс-тест</b> — обратный счёт от цены на полке: маржа канала, цена тары и шкала цен. Показывает, при какой цене на полке кейс ещё окупается за 3 года.</li><li><b>Люди</b> — добавить, убрать, сдвинуть выход, изменить оклад.</li><li><b>Вложения</b> — добавить или убрать строку, поменять сумму, дату и резерв.</li><li><b>Установки</b> — типы ТИП-А30 и ТИП-Б130: сколько на старте и партии докупки. Пилотные, которые собираете сами: штуки и литры здесь, стоимость — детальными строками во «Вложениях».</li><li><b>Продажи</b> — план в литрах, доли и цены трёх бутылок, разгон.</li><li><b>Тара</b> — ПЭТ или стекло; цена бутылки или преформы, крышки, этикетки, плёнки и лотка; вес, размеры и упаковка.</li><li><b>Склад и паллеты</b> — партии и сроки заказа материалов, тип паллеты.</li><li><b>Расходы и налоги</b> — аренда, маркетинг, подушка, возврат инвестору.</li></ul></div>
     <div><h3>Дорожки ленты</h3><ul><li><b>Деньги на счёте</b> — остаток по дням. Треугольник сверху — взнос инвестора, число рядом — млн ₽.</li><li><b>Крупные платежи</b> — оранжевые столбики с кружком: оборудование; бирюзовые: партии материалов. Высота — размер платежа.</li><li><b>Готовая вода</b> — бутылок на складе: разлито минус продано.</li><li><b>Крышки, преформы или стеклянные бутылки, этикетки, паллеты, стрейч-плёнка</b> — «пила»: партия пришла — вверх, розлив — вниз. Пунктир — оплачено, но ещё в пути.</li><li><b>Очистка воды</b> — литров в сутки со всех установок обоих типов.</li><li><b>Люди</b> — кто и с какого по какой месяц работает.</li></ul></div>
-    <div><h3>Как считаются деньги</h3><ul><li>Инвестор вносит 1-го числа ровно столько, чтобы остаток на конец каждого дня покрывал резерв. Возврат возможен с конца первого месяца полной мощности. Перед выплатой учитываются подушка и обязательства на три месяца вперёд.</li><li>Зарплата и взносы — 10-го и 25-го. Аренда — 1-го. Партии материалов — 15-го. Налоги — 28-го.</li><li>Выручка приходит равномерно по дням; часть — в следующем месяце (отсрочка покупателям).</li><li>Материалы попадают в расходы, когда воду разлили, а деньги уходят, когда оплатили партию.</li><li>«Резерв» у строки вложений добавляет к ней процент на непредвиденное; платится в том же месяце.</li><li>Окупаемость — месяц, когда накопленный денежный поток без денег инвестора стал неотрицательным и больше не падал ниже нуля до конца расчёта.</li></ul></div>
+    <div><h3>Как считаются деньги</h3><ul><li>Инвестор вносит 1-го числа ровно столько, чтобы остаток на конец каждого дня покрывал резерв. После последнего расширения выплаты доступны со следующего месяца, когда есть розлив. Без расширения — с начала розлива. В месяц взноса выплат нет. Сохраняются резерв и средства на обязательства ближайших трёх месяцев.</li><li>Зарплата и взносы — 10-го и 25-го. Аренда — 1-го. Партии материалов — 15-го. Налоги — 28-го.</li><li>Выручка приходит равномерно по дням; часть — в следующем месяце (отсрочка покупателям).</li><li>Материалы попадают в расходы, когда воду разлили, а деньги уходят, когда оплатили партию.</li><li>«Резерв» у строки вложений добавляет к ней процент на непредвиденное; платится в том же месяце.</li><li>Окупаемость — месяц, когда накопленный денежный поток без денег инвестора стал неотрицательным и больше не падал ниже нуля до конца расчёта.</li></ul></div>
     <div><h3>Производство и продажи</h3><ul><li>Мощность = сумма по типам (штук × литров в сутки) × коэффициент использования × дни.</li><li>Завод разливает столько, сколько нужно по плану продаж плюс целевой запас, но не больше мощности воды и линии.</li><li>Продано = меньшее из плана и того, что есть на складе с учётом розлива.</li><li>Докупили установки, но не подняли план продаж — мощность простаивает, деньги потрачены зря.</li></ul></div>
     <div><h3>Паллеты</h3><ul><li>Бутылок на паллете = упаковок в слое × штук в упаковке × слоёв.</li><li>Упаковок в слое — сколько прямоугольников упаковки встаёт рядами на 1200 × 800 или 1200 × 1000.</li><li>Слоёв — сколько проходит и по высоте груза, и по весу.</li><li>Паллеты и стрейч-плёнка расходуются на каждую разлитую паллету и покупаются партиями, как крышки.</li></ul></div>
-    <div><h3>Тревоги</h3><ul><li><b>Материал закончился</b> — заказ сделан поздно или партия мала.</li><li><b>Кассовый разрыв</b> — в середине месяца на счёте минус, хотя в конце плюс. Увеличьте неснижаемый остаток.</li><li><b>Линия не успевает</b> — нужна вторая смена.</li><li><b>План выше производства</b> — не хватает воды или линии.</li><li><b>Лимиты УСН</b> — доход за год вышел за порог. Расчёт сам переходит на повышенную ставку НДС, а выше лимита УСН — на общий режим: НДС с вычетом входящего и налог на прибыль. Ставки и пороги — в «Ежем. расходы и др.».</li></ul></div>
-    <div><h3>Excel, презентация и допущения</h3><ul><li>«Скачать презентацию» собирает PDF на 8 слайдов по текущему сценарию: итог в цифрах, на что идут деньги инвестора, графики окупаемости, итоги по годам и главные допущения.</li><li>«Скачать Excel» выгружает текущий сценарий: «Кейс» с формулами, «Персонал», «Вложения», «Установки» (типы и партии), «Продажи», «Графики» с диаграммами окупаемости, подневные остатки, журнал и справку. Итоги в файле и на экране совпадают.</li><li>Обратно из Excel сценарий не загружается — правьте здесь, выгружайте заново.</li><li>Оклады по ролям, размеры бутылок, цены паллет и стрейч-плёнки — оценки; пресс-формы бутылок и транспорт крышек стоят нулями.</li><li>В деньгах сценария амортизации нет: игра считает деньги, а не бухгалтерскую прибыль. Амортизация есть только во вкладке «Структура цены» — там она нужна для себестоимости бутылки.</li></ul></div></div>`;
+    <div><h3>Предупреждения</h3><ul><li><b>Материал закончился</b> — заказ сделан поздно или партия мала.</li><li><b>Кассовый разрыв</b> — в середине месяца на счёте минус, хотя в конце плюс. Увеличьте неснижаемый остаток.</li><li><b>Линия не успевает</b> — нужна вторая смена.</li><li><b>План выше производства</b> — не хватает воды или линии.</li><li><b>Лимиты УСН</b> — доход за год вышел за порог. Расчёт сам переходит на повышенную ставку НДС, а выше лимита УСН — на общий режим: НДС с вычетом входящего и налог на прибыль. Ставки и пороги — в «Ежем. расходы и др.».</li></ul></div>
+    <div><h3>Excel, презентация и допущения</h3><ul><li>«Скачать презентацию» собирает PDF на 8 слайдов по текущему сценарию: итог в цифрах, на что идут деньги инвестора, графики окупаемости, итоги по годам и главные допущения.</li><li>«Скачать Excel» выгружает текущий сценарий: «Кейс» с формулами, «Персонал», «Вложения», «Установки» (типы и партии), «Продажи», «Графики» с диаграммами окупаемости, подневные остатки, журнал и справку. Итоги в файле и на экране совпадают.</li><li>Обратно из Excel сценарий не загружается — правьте здесь, выгружайте заново.</li><li>Оклады по ролям, размеры бутылок, цены паллет и стрейч-плёнки — оценки; пресс-формы бутылок и транспорт крышек стоят нулями.</li><li>В деньгах сценария амортизации нет: показатель прибыли рассчитан до амортизации. Амортизация есть только во вкладке «Структура цены» — там она нужна для себестоимости бутылки.</li></ul></div></div>`;
 
-  const GROUPS = [['prod', 'Производство', ['capex', 'units', 'people']], ['tara', 'Тара', ['bottle', 'stock']], ['sales', 'Продажи', ['sales']], ['fin', 'Ежем. расходы и др.', ['costs', 'money']], ['total', 'Итог', ['summary', 'charts', 'price', 'stress', 'levers']], ['model', 'Моделирование', ['scn', 'journal', 'rules']]];
+  const GROUPS = [['total','Результаты',['summary','charts','price','stress','levers']],['sales','Продажи',['sales']],['prod','Производство',['capex','units','people']],['tara','Упаковка',['bottle','stock']],['fin','Финансирование и расходы',['money','costs']],['model','Сценарии и методика',['scn','journal','rules']]];
   const TABN = {}; TABS.forEach(a => { TABN[a[0]] = a[1]; }); const grpOf = t => GROUPS.find(g => g[2].includes(t)) || GROUPS[0];
   function renderTabs() {
     if (!TABN[st.tab]) st.tab = 'charts'; const g = grpOf(st.tab);
-    $('tabs').innerHTML = `<div class="mg" role="tablist" aria-label="Разделы">${GROUPS.map((x, i) => `<button role="tab" id="grp-${x[0]}" aria-selected="${x === g}" data-act="grp:${x[0]}"><i aria-hidden="true">${i + 1}</i>${x[1]}</button>`).join('')}</div>` +
+    $('tabs').innerHTML = `<div class="mg" role="tablist" aria-label="Разделы">${GROUPS.map((x, i) => `<button role="tab" id="grp-${x[0]}" aria-selected="${x === g}" data-act="grp:${x[0]}">${x[1]}</button>`).join('')}</div>` +
       (g[2].length > 1 ? `<div class="mt" role="tablist" aria-label="${g[1]}">${g[2].map(t => `<button role="tab" id="tab-${t}" aria-selected="${st.tab === t}" data-act="tab:${t}">${TABN[t]}</button>`).join('')}</div>` : '');
     $('tabs').classList.toggle('one', g[2].length < 2);
     CHn = null; const P = $('panel'); P.innerHTML = panel();
@@ -994,12 +969,6 @@
     $('projectStart').value = res.calendar.start.slice(0,7);
     $('period').textContent = MONTHS[0].label + ' — ' + ENDL;
     const k = res.k;
-    const status = !st.s.p.payout_on ? 'отключены' : !k.fullM ? 'ожидаем выхода на мощность' :
-      k.firstPayoutM ? mLabel(k.firstPayoutM) + ' · ' + mln(res.m.payout[k.firstPayoutM-1]) : 'нет свободных средств';
-    $('repayment').innerHTML = '<span>Полная мощность · <b>' + (k.fullM ? mLabel(k.fullM) : 'не достигнута') +
-      '</b></span><span>Первая выплата · <b>' + status + '</b></span><span>Возврат всех взносов · <b>' +
-      (k.investorM ? mLabel(k.investorM) : '—') + '</b></span>' +
-      '<small style="flex-basis:100%;color:var(--muted)">Выплаты возможны в конце месяца, когда подключены все установки и розлив достиг 99,9% мощности воды или линии. Сохраняем подушку и деньги на платежи следующих трёх месяцев.</small>';
     const names = Object.keys(st.saved), pub = Object.keys(shared), cur = st.s.name, mine = names.includes(cur) && !(cur === defShared() && JSON.stringify(st.s) === JSON.stringify(BASE_S)), isPub = !mine && pub.includes(cur), webIt = remote.items.find(x => x.id === st.s.web && x.name === cur), isWeb = !mine && !isPub && !!webIt, known = mine || isPub || isWeb;
     $('scn').innerHTML =
       (remote.items.length ? `<optgroup label="На сайте — видят все">${remote.items.map(x => `<option value="web:${esc(x.id)}"${isWeb && x.id === st.s.web ? ' selected' : ''}>${esc(x.name)}${hasAuthor(x) ? ' — ' + esc(x.author) : ''}</option>`).join('')}</optgroup>` : '') +
@@ -1066,7 +1035,7 @@
   function loadScn(val) { fresh = false; if (val.indexOf('web:') === 0) { openWeb(val.slice(4)); return; } const pub = val.indexOf('pub:') === 0, name = val === 'reference' ? defShared() : val.replace(/^(pub|my):/, ''), src = val === 'reference' ? BASE_S : pub ? shared[name] : st.saved[name]; if (!src) return;
     undo.push(JSON.stringify({ s: st.s, journal: st.journal })); st.s = migrate(clone(src)); st.s.name = name; st.journal = []; res = current(); afterChange(); toast('Открыт сценарий «' + name + '»' + (pub ? ' из общих' : '')); }
   function importFile(inp) { const f = inp.files && inp.files[0]; if (!f) return; const rd = new FileReader();
-    rd.onload = () => { try { const map = readScnFile(JSON.parse(rd.result)), n = Object.keys(map); if (!n.length) throw 0; n.forEach(k => { st.saved[k] = map[k]; }); persist(); render(); toast('Загружено сценариев: ' + n.length + '. Они в списке «Мои».'); } catch (e) { toast('В файле нет сценариев этой игры'); } inp.value = ''; };
+    rd.onload = () => { try { const map = readScnFile(JSON.parse(rd.result)), n = Object.keys(map); if (!n.length) throw 0; n.forEach(k => { st.saved[k] = map[k]; }); persist(); render(); toast('Загружено сценариев: ' + n.length + '. Они в списке «Мои».'); } catch (e) { toast('В файле нет сценариев этой модели'); } inp.value = ''; };
     rd.readAsText(f); }
   async function xlsx() {
     if (!window.ExcelJS) { toast('Не загрузилась библиотека Excel. Проверьте интернет и обновите страницу.'); return; }
@@ -1101,7 +1070,7 @@
       { title: 'Расходы', col: 1, rows: [['Штат', 'до ' + k.headMax + ' ' + plur(k.headMax, 'человека', 'человек', 'человек') + ', ФОТ ' + mln(m.staff[N - 1]) + ' в месяц'], ['Аренда', rub(p.rent) + ' в месяц'], ['Логистика и бонусы сетям', dvP('logist', p.logist) + ' выручки'], ['Маркетинг', dvP('mkt_pct', p.mkt_pct) + ' выручки и ' + mln(p.mkt_launch) + ' на запуск']] },
       { title: 'Налоги и деньги', col: 2, rows: [['УСН «доходы минус расходы»', dvP('usn_rate', p.usn_rate) + ', не меньше ' + dvP('usn_min', p.usn_min) + ' поступлений'], ['НДС на УСН', dvP('vat_rate', p.vat_rate) + ' после ' + mln(p.vat_thr) + ' поступлений за год'], ['Налоговый режим', k.osnM ? 'с ' + mLabel(k.osnM) + ' общий: НДС ' + dvP('osn_vat', p.osn_vat) + ', налог на прибыль ' + dvP('osn_tax', p.osn_tax) : k.vat7M ? 'УСН; с ' + mLabel(k.vat7M) + ' НДС ' + dvP('vat7_rate', p.vat7_rate) : 'УСН весь срок'], ['Индексация', 'с ' + mLabel(p.idx_m) + ': цены +' + pc0(p.price_idx) + ', затраты +' + pc0(p.cost_idx) + ', ' + (p.idx_rep ? 'каждый год' : 'один раз')], ['Резерв на непредвиденное', dvP('contingency', p.contingency) + ' к вложениям'], ['Неснижаемый остаток на счёте', p.reserve_m + ' мес. постоянных расходов'], ['Возврат свободных денег инвестору', p.payout_on ? (k.firstPayoutM ? 'с ' + mLabel(k.firstPayoutM) : 'нет выплат за период') : 'нет']] }];
     return { name: s.name, today: new Date().toLocaleDateString('ru-RU'), period: MFULL[MONTHS[0].m] + ' ' + MONTHS[0].y + ' — ' + MFULL[MONTHS[N - 1].m] + ' ' + MONTHS[N - 1].y, lead,
-      k: { invest: k.invest, lastInv: k.lastInvM ? mLabel(k.lastInvM) : '', pbN: k.paybackM || 0, pbLabel: k.paybackM ? mLabel(k.paybackM) : '', pbYear: k.paybackM ? MONTHS[k.paybackM - 1].y : 0, pbEst: k.paybackEst ? mLabel(k.paybackEst) : '', irr: k.irr, profit: k.profitTotal, ebitda: k.ebitdaTotal, ebm: k.ebm, rev: k.revTotal,
+      k: { investorDate:k.investorM?mLabel(k.investorM):'за 5 лет нет', firstDate:k.firstPayoutM?mLabel(k.firstPayoutM):'за 5 лет нет', invest: k.invest, lastInv: k.lastInvM ? mLabel(k.lastInvM) : '', pbN: k.paybackM || 0, pbLabel: k.paybackM ? mLabel(k.paybackM) : '', pbYear: k.paybackM ? MONTHS[k.paybackM - 1].y : 0, pbEst: k.paybackEst ? mLabel(k.paybackEst) : '', irr: k.irr, profit: k.profitTotal, ebitda: k.ebitdaTotal, ebm: k.ebm, rev: k.revTotal,
         minCash: k.minCash, minCashDate: res.calendar.dateOf(k.minCashDay).text, cumEnd: k.cumEnd, cashEnd: k.cashEnd, payout: k.payout, ebLabel: k.ebitdaM ? mLabel(k.ebitdaM) : '' },
       inv: sd.inv, invNote: sp ? 'Тара и материалы — вместе с запасом на складе. Часть расходов проект уже закрыл деньгами покупателей, поэтому они вычтены.' + (sp.capAfter > 500 ? ' Вложения после ' + mLabel(sp.T) + ' — ' + mln(sp.capAfter) + ' — оплачиваются из денег самого проекта.' : '') : '',
       years: sd.years, months: MONTHS.map(x => ({ y: x.y, m: x.m, label: x.label })), s: { cf: m.cf, cum: m.cum_cf, cash: m.cash, invCum: m.inv_cum, rev: m.rev_net, opex: m.opex, ebitda: m.ebitda }, assume }; }
@@ -1125,12 +1094,12 @@
     switch (a[0]) {
       case 'tab': st.tab = a[1]; ui.last[grpOf(a[1])[0]] = a[1]; saveUi(); persist(); renderTabs(); tabTop(); break;
       case 'grp': { const g = GROUPS.find(x => x[0] === a[1]); if (!g) break; st.tab = g[2].includes(ui.last[g[0]]) ? ui.last[g[0]] : g[2][0]; persist(); renderTabs(); tabTop(); break; }
-      case 'ui': if (a[1] === 'miss') { if (ui.miss) closeThen([$('missions').querySelector('.misslist')], () => { ui.miss = false; saveUi(); renderScore(); }); else { ui.miss = true; saveUi(); reveal = 'miss'; renderScore(); reveal = null; } } else if (a[1] === 'hint') { ui.hint = true; saveUi(); $('draghint').hidden = true; } else { ui[a[1]] = !ui[a[1]]; saveUi(); renderTimeline(); } break;
-      case 'zoom': st.zoom = a[1]; stopPlay(); persist(); renderTimeline(); $('tl-scroll').scrollLeft = 0; break;
-      case 'play': play(); break;
+      case 'ui': if (a[1] === 'hint') { ui.hint = true; saveUi(); $('draghint').hidden = true; } else { ui[a[1]] = !ui[a[1]]; saveUi(); renderTimeline(); } break;
+      case 'zoom': st.zoom = a[1];  persist(); renderTimeline(); $('tl-scroll').scrollLeft = 0; break;
+      
       case 'theme': theme = theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem(TKEY, theme); } catch (x) { } applyTheme(); render(); break;
-      case 'pan': { const sc = $('tl-scroll'); stopPlay(); sc.scrollBy({ left: +a[1] * sc.clientWidth * 0.8, behavior: 'smooth' }); break; }
-      case 'undo': if (undo.length) { const o = JSON.parse(undo.pop()), was = res.k; st.s = o.s; st.journal = o.journal; res = current(); mv = { t: Date.now(), from: was }; persist(); render(); toast('Ход отменён'); } break;
+      case 'pan': { const sc = $('tl-scroll');  sc.scrollBy({ left: +a[1] * sc.clientWidth * 0.8, behavior: 'smooth' }); break; }
+      case 'undo': if (undo.length) { const o = JSON.parse(undo.pop()), was = res.k; st.s = o.s; st.journal = o.journal; res = current(); mv = { t: Date.now(), from: was }; persist(); render(); toast('Изменение отменено'); } break;
       case 'reset': loadScn('reference'); break;
       case 'open': loadScn(a.slice(1).join(':')); break;
       case 'save': $('savebox').hidden = false; $('b-save').hidden = true; $('scnname').value = s.name === defShared() ? '' : s.name; $('b-savepub').hidden = !remote.on; $('scncode').hidden = !(remote.on && remote.needCode); $('scncode').value = lsGet('vodaGame.team'); $('scnname').focus(); break;
@@ -1225,11 +1194,12 @@
     if (S.calendar(value).start !== value) { renderHeader(); toast('Укажите месяц и год старта'); return; }
     if (value === res.calendar.start) return;
     fresh = false;
-    stopPlay(); curDay = null;
+     curDay = null;
     act('Дата старта проекта — ' + S.calendar(value).MONTHS[0].label, s => { s.projectStart = value; });
   });
+  $('schedule').addEventListener('toggle',()=>{if($('schedule').open)renderTimeline()});
   initTimelineEvents(); render(); loadShared(); loadRemote(); openFromHash();
-  /* липкая строка итогов: видна, когда табло ушло за верхний край */
+  /* липкая строка итогов: видна, когда сводка ушло за верхний край */
   if (window.IntersectionObserver) new IntersectionObserver(es => { const en = es[es.length - 1]; $('sbar').hidden = en.isIntersecting || en.boundingClientRect.top >= 0; }, { threshold: 0 }).observe($('score'));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderTimeline);
 })();

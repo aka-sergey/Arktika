@@ -315,10 +315,11 @@
       }
       return Math.max(0, m.reserve[k] - low - m.contrib[k]);
     });
-    // Допуск 0,1% на округление литров. Линия и водоподготовка ограничивают выпуск.
-    const peakL = Math.max(...m.cap_l);
-    const fullM = m.cap_l.findIndex((v,k) => v > 0 && v === peakL && m.prod_l[k] > 0 &&
-      (m.prod_l[k] >= peakL * 0.999 || (lineCapB > 0 && m.prod_b[k] >= lineCapB * 0.999))) + 1;
+    // Готовность определяет график ввода, а не процент выполнения плана.
+    // Месяц расширения оставляем под ввод. Стартовый парк работает с начала продаж.
+    const lastBatch = s.batches.reduce((n,b) => +b.qty > 0 && bL(b) > 0 ? Math.max(n, +b.month) : n, 0);
+    const readyM = Math.max(+p.start_m, lastBatch + 1);
+    const fullM = m.cap_l.findIndex((v,j) => j+1 >= readyM && v > 0 && m.prod_l[j] > 0) + 1;
     const paidCum = Z();
     for (let k = 0; k < N; k++) {
       const i = k + 1;
@@ -369,7 +370,7 @@
     years.forEach(y => { y.ebm = y.rev > 0 ? y.ebitda / y.rev : 0; });
     const revTotal = sum(m.rev_net), ebitdaTotal = sum(m.ebitda);
     const k = {
-      projectStart: cal.start, fullM, firstPayoutM: firstIdx(j => m.payout[j] > 0.005),
+      projectStart: cal.start, readyM, fullM, firstPayoutM: firstIdx(j => m.payout[j] > 0.005),
       investorM: inv > 0 ? firstIdx(j => paidCum[j] >= inv - 0.005) : 0,
       invest, peak: -Math.min(0, Math.min.apply(null, m.cum_cf)), ebitdaM, paybackM, paybackEst, minCash, minCashDay,
       irr: irrM === null ? null : Math.pow(1 + irrM, 12) - 1, irrM, avg12, years, revTotal, ebitdaTotal, profitTotal: sum(m.profit), ebm: revTotal > 0 ? ebitdaTotal / revTotal : 0,
