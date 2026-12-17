@@ -15,7 +15,7 @@ if (O) { let n=0; for (const k of Object.keys(SC)) { const a=S.sim(SC[k]), b=O.s
     if (JSON.stringify(a.alerts)!==JSON.stringify(b.alerts)) fail(k+' тревоги'); }
   console.log('1. прежнее ядро и новое, одна тара: сценариев',Object.keys(SC).length,'| сверено чисел',n,'|',bad?'есть расхождения':'бит в бит'); } else console.log('1. прежнего ядра рядом нет — пропущено');
 // 2
-{ const b0=bad; for (const k of ['glass','файл1','файл6']) { if(!SC[k]) continue; const s=JSON.parse(JSON.stringify(SC[k])); if(!s.p.glass) continue; const a=S.sim(s); s.p.mix=1; s.plan.forEach(x=>{x.pet=0;}); const b=S.sim(s);
+{ const b0=bad; for (const k of ['glass','файл1','файл6']) { if(!SC[k]) continue; const s=JSON.parse(JSON.stringify(SC[k])); if(!s.p.glass || s.p.mix) continue; const a=S.sim(s); s.p.mix=1; s.plan.forEach(x=>{x.pet=0;}); const b=S.sim(s);
     for (const key of ['rev','cf','cash','materials','wc','pallets','bottles','sold_l','prod_l','line_util','need']) for (let i=0;i<S.N;i++) if (Math.abs(a.m[key][i]-b.m[key][i])>1e-6) { fail('доля ПЭТ 0: '+k+' '+key+(i+1)); break; } }
   console.log('2. режим двух тар с долей ПЭТ 0 % — деньги те же:',bad===b0?'да':'НЕТ'); }
 // 3

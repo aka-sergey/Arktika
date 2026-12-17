@@ -27,7 +27,7 @@
         usd: 84, cap_usd: 0.178, cap_vat: 0.22, w03: 37, w05: 43, w07: 49, w10: 55, pf_kg: 320, label: 9.4, chz: 0.6, pack: 0.5, // этикетка и код «Честного знака» — отдельно; вместе те же 10 ₽, что были одной строкой
         waste: 0.02, energy: 9, logist: 0.08, returns: 0.005, mkt_pct: 0.03, mkt_launch: 1500000, mkt_start: 2, mkt_n: 3,
         pilots: 120000, pilots_m: 4,
-        tax_k: 1.13, rent: 350000, rent_start: 1, maint: 250000, maint_start: 3, other: 133000,
+        tax_k: 1.13, rent: 350000, rent_start: 1, maint: 250000, maint_start: 3, other: 133000, other_start: 1,
         idx_m: 15, idx_rep: 0, cost_idx: 0.08, price_idx: 0.05, contingency: 0.10,
         vat_thr: 20000000, vat_rate: 0.05, usn_rate: 0.05, usn_min: 0.01, vat7_thr: 250000000, vat7_rate: 0.07, usn_lim: 450000000, osn_vat: 0.22, osn_tax: 0.25, osn_in: 0.8,
         reserve_m: 1, payout_on: 0, payout_keep: 3,
@@ -260,7 +260,7 @@
       m.energy[k] = m.cap_l[k] * p.energy * ic;
       let fot = 0, hc = 0; s.staff.forEach(e => { if (i >= e.from && i <= e.to) { fot += +e.salary || 0; hc++; } });
       m.headcount[k] = hc; m.staff[k] = fot * p.tax_k * ic;
-      m.rent[k] = (i >= p.rent_start ? p.rent : 0) * ic; m.maint[k] = (i >= p.maint_start ? p.maint : 0) * ic; m.other[k] = p.other * ic;
+      m.rent[k] = (i >= p.rent_start ? p.rent : 0) * ic; m.maint[k] = (i >= p.maint_start ? p.maint : 0) * ic; m.other[k] = (i >= (+p.other_start || 1) ? p.other : 0) * ic; // прочие расходы идут с месяца other_start: нужен, когда проект стартует не с первого месяца календаря
       m.mkt[k] = ((p.mkt_n > 0 && i >= p.mkt_start && i < p.mkt_start + p.mkt_n) ? p.mkt_launch / p.mkt_n : 0) + m.rev_net[k] * p.mkt_pct;
       m.logist[k] = m.rev[k] * p.logist; m.returns[k] = m.rev[k] * p.returns;
       m.opex[k] = m.materials[k] + m.energy[k] + m.staff[k] + m.rent[k] + m.maint[k] + m.other[k] + m.mkt[k] + m.logist[k] + m.returns[k];

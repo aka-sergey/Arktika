@@ -240,7 +240,7 @@
     row('staff', 'Персонал (оклады с листа «Персонал» × взносы)', '₽', (i, c) => `=${RS(L(5 + i) + sT)}*${P.tax_k}*${idc(c)}`);
     row('rent', 'Аренда', '₽', (i, c) => `=IF(${M(c)}>=${P.rent_start},${P.rent},0)*${idc(c)}`);
     row('maint', 'Обслуживание производства', '₽', (i, c) => `=IF(${M(c)}>=${P.maint_start},${P.maint},0)*${idc(c)}`);
-    row('other', 'Прочие расходы', '₽', (i, c) => `=${P.other}*${idc(c)}`);
+    row('other', 'Прочие расходы', '₽', (i, c) => `=IF(${M(c)}>=${P.other_start},${P.other},0)*${idc(c)}`);
     row('mkt', 'Маркетинг (запуск + % выручки)', '₽', (i, c) => `=IF(AND(${P.mkt_n}>0,${M(c)}>=${P.mkt_start},${M(c)}<${P.mkt_start}+${P.mkt_n}),${P.mkt_launch}/MAX(1,${P.mkt_n}),0)+${X(c, 'rev_net')}*${P.mkt_pct}`);
     row('logist', 'Логистика и бонусы сетям', '₽', (i, c) => `=${X(c, 'rev')}*${P.logist}`);
     row('returns', 'Возвраты и списания', '₽', (i, c) => `=${X(c, 'rev')}*${P.returns}`);

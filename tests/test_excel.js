@@ -34,9 +34,11 @@ const SC={
  mix_water: mk(s=>{Object.assign(s.p,{glass:1,mix:1,pet_m:10,tray:12}); s.plan=[{id:'q',month:1,liters:90000,pet:0.5}];}),
  mix_line: mk(s=>{Object.assign(s.p,{glass:1,mix:1,pet_m:10,bph:300,psh03:0.2,psh05:0.3,psh07:0.2,psh10:0.3}); s.plan=[{id:'q',month:1,liters:70000,pet:0.3}]; s.batches.push(B('B',20,8));}),
  mix_def: mk(s=>{Object.assign(s.p,{glass:1,mix:1});}),
+ late_all: mk(s=>{const K=3; s.capex.forEach(c=>{c.month+=K;}); s.staff.forEach(e=>{e.from=Math.min(60,e.from+K);}); s.plan.forEach(x=>{x.month+=K;}); s.mats.forEach(m=>{m.first+=K;}); ['start_m','mkt_start','pilots_m','rent_start','maint_start','idx_m'].forEach(k=>{s.p[k]+=K;}); s.p.other_start=1+K;}),
  mix_zero: mk(s=>{Object.assign(s.p,{glass:1,mix:1}); s.plan.forEach(x=>{x.pet=0;});}),
  pallets: mk(s=>{Object.assign(s.p,{pal_w:1000,pal_h:1400,pal_kg:600,d03:58,h03:180,pk03:20,d05:68,h05:230,pk05:6,d10:88,h10:290,pk10:8,pallet_price:700,stretch_per:0.5,stretch_price:350,sh03:0.3,sh05:0.3,sh10:0.4});}),
 };
+try { const d=JSON.parse(fs.readFileSync(__dirname+'/../scenarios.json','utf8')).scenarios, n=Object.keys(d).find(x=>x.indexOf('150х30')>=0); if (n) { const z=S.defaults(), s=JSON.parse(JSON.stringify(d[n])); s.p=Object.assign({},z.p,s.p); z.mats.forEach(t=>{ if(!s.mats.find(q=>q.key===t.key)) s.mats.push(t); }); s.contrib=s.contrib||{}; SC.s150=s; } } catch(e) {} // общий сценарий со сдвинутым стартом
 (async()=>{ const out={};
  for(const [n,s] of Object.entries(SC)){ const res=S.sim(s); const b=globalThis.Xls.build(ExcelJS,s,res,[{t:'12.11 19:00',text:'тест',dInv:1,dPb:0}]);
    { const raw=await b.wb.xlsx.writeBuffer(), o=await globalThis.Xls.addCharts(JSZip,raw,b.charts,'nodebuffer'); if(o.charts!==b.charts.items.length) { console.log('ДИАГРАММЫ НЕ ВСТАВЛЕНЫ:',n,o.error); process.exitCode=1; } fs.writeFileSync(`x_${n}.xlsx`,o.buf); } if(!globalThis.__P) globalThis.__P={}; globalThis.__P[n]={bpp:S.FMT.map(f=>f[0]).map(t=>b.P['bpp'+t]), pal:res.prices.pal.map(x=>x.bottles), m:S.FMT.map(f=>f[0]).map(t=>b.P['m'+t]), mEng:res.prices.m, kg:S.FMT.map(f=>f[0]).map(t=>b.P['pkg'+t]), kgEng:res.prices.pal.map(x=>x.kg)};
