@@ -31,7 +31,14 @@
   function applyTheme() { document.documentElement.setAttribute('data-theme', theme); const b = $('b-theme'); if (b) { b.innerHTML = ICON[theme]; b.setAttribute('aria-label', theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'); b.title = theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'; } }
   applyTheme();
   /* ---------- состояние ---------- */
-  const LS = 'vodaGame.v1', BASE_S = S.defaults(), BASE = S.sim(BASE_S);
+  // Технические значения нужны только для чтения старых форматов.
+  const LS = 'vodaGame.v1', TEMPLATE = S.defaults();
+  const snapshot = JSON.parse($('shared-snapshot').textContent);
+  const referenceName = 'Scenario 150х30+50 уст. на 130л, Стекло-ПЭТ, старт 1 фев';
+  const is150 = s => s?.utypes?.some(t => +t.start === 150 && +t.l === 30) &&
+    s.batches?.some(b => +b.qty === 50 && s.utypes.some(t => t.id === b.type && +t.l === 130));
+  const embeddedRef = snapshot.scenarios[referenceName] || Object.values(snapshot.scenarios).find(is150);
+  let BASE_S = migrate(clone(embeddedRef)), BASE = S.sim(BASE_S);
   let st = { s: clone(BASE_S), journal: [], saved: {}, best: null, tab: 'charts', zoom: 'm', lev: {} }, undo = [];
   // В старом сценарии 150+50 перед февралем были три пустых месяца.
   // Сдвигаем только прежний вариант с этим префиксом и без более ранних обязательств.
@@ -54,32 +61,47 @@
   }
   function migrate(s) { // сценарии, сохранённые прежней версией игры, приводим к новой структуре
     const old = s.p || {};
-    if (!s.utypes) { s.utypes = clone(BASE_S.utypes); if (old.units0 != null) s.utypes[0].start = old.units0; if (old.l_unit) s.utypes[0].l = old.l_unit; if (old.unit_price) s.utypes[0].price = old.unit_price;
+    if (!s.utypes) { s.utypes = clone(TEMPLATE.utypes); if (old.units0 != null) s.utypes[0].start = old.units0; if (old.l_unit) s.utypes[0].l = old.l_unit; if (old.unit_price) s.utypes[0].price = old.unit_price;
       (s.batches || []).forEach(b => { if (b.type) return; if (b.l === s.utypes[0].l) b.type = 'A'; else { b.type = 'B'; if (b.l) s.utypes[1].l = b.l; if (b.price) s.utypes[1].price = b.price; } delete b.l; delete b.price; }); }
-    BASE_S.utypes.forEach(t => { if (!s.utypes.find(z => z.id === t.id)) s.utypes.push(clone(t)); });
+    TEMPLATE.utypes.forEach(t => { if (!s.utypes.find(z => z.id === t.id)) s.utypes.push(clone(t)); });
     { const REN = { 'Линии': 'Линии розлива', 'Оборудование': 'Вспомогательное оборудование цеха' }; s.capex.forEach(c => { if (REN[c.cat]) c.cat = REN[c.cat]; }); } // разделы переименованы
     s.batches = s.batches || [];
     if (s.plan2) { /* прежняя версия вела два плана — стекла и ПЭТ. Теперь план один, с долей ПЭТ у каждого уровня: складываем их так, чтобы литры каждой тары остались теми же */
-      if (old.mix && s.plan2.some(z => +z.liters > 0)) { const pm = +old.pet_m || BASE_S.p.pet_m, at = (pl, mo) => { let v = 0; pl.slice().sort((a, b) => a.month - b.month).forEach(z => { if (z.month <= mo) v = +z.liters || 0; }); return v; };
+      if (old.mix && s.plan2.some(z => +z.liters > 0)) { const pm = +old.pet_m || TEMPLATE.p.pet_m, at = (pl, mo) => { let v = 0; pl.slice().sort((a, b) => a.month - b.month).forEach(z => { if (z.month <= mo) v = +z.liters || 0; }); return v; };
         const ms = Array.from(new Set(s.plan.map(z => +z.month).concat(s.plan2.map(z => Math.max(+z.month, pm)), [pm]))).filter(x => x >= 1 && x <= N).sort((a, b) => a - b), g0 = s.plan, t0 = s.plan2;
         s.plan = ms.map(mo => { const g = at(g0, mo), tt = mo >= pm ? at(t0, mo) : 0, tot = g + tt; return { id: newId(), month: mo, liters: Math.round(tot), pet: tot > 0 ? +(tt / tot).toFixed(6) : 0 }; }); }
       else if (old.mix) s.plan.forEach(z => { if (z.pet == null) z.pet = 0; }); // ПЭТ был включён, но с нулевым планом: оставляем весь план стеклу
       delete s.plan2; }
-    s.p = Object.assign({}, BASE_S.p, old); ['units0', 'l_unit', 'unit_price'].forEach(k => { delete s.p[k]; });
+    s.p = Object.assign({}, TEMPLATE.p, old); ['units0', 'l_unit', 'unit_price'].forEach(k => { delete s.p[k]; });
     if (old.sh07 == null) { s.p.sh07 = 0; if (old.p05 != null && old.p10 != null) s.p.p07 = Math.round((+old.p05 + +old.p10) / 2); if (old.w05 != null && old.w10 != null) s.p.w07 = Math.round((+old.w05 + +old.w10) / 2); if (old.pk10 != null) s.p.pk07 = old.pk10; if (old.gpk10 != null) s.p.gpk07 = old.gpk10; }
-    if (old.chz == null) { const lb = old.label == null ? BASE_S.p.label + BASE_S.p.chz : +old.label || 0, cz = lb > 0.6 ? 0.6 : 0; s.p.chz = cz; s.p.label = Math.round((lb - cz) * 1000) / 1000; } // раньше код «Честного знака» сидел в цене этикетки: выделяем 0,6 ₽ отдельной строкой, сумма та же
-    BASE_S.mats.forEach(mt => { const x = s.mats.find(z => z.key === mt.key); if (!x) s.mats.push(clone(mt)); else if (!x.unit) x.unit = mt.unit; });
+    if (old.chz == null) { const lb = old.label == null ? TEMPLATE.p.label + TEMPLATE.p.chz : +old.label || 0, cz = lb > 0.6 ? 0.6 : 0; s.p.chz = cz; s.p.label = Math.round((lb - cz) * 1000) / 1000; } // раньше код «Честного знака» сидел в цене этикетки: выделяем 0,6 ₽ отдельной строкой, сумма та же
+    TEMPLATE.mats.forEach(mt => { const x = s.mats.find(z => z.key === mt.key); if (!x) s.mats.push(clone(mt)); else if (!x.unit) x.unit = mt.unit; });
     const big = s.capex.findIndex(c => /^Ремонт, электрика/.test(c.name) && c.amount === 9620000);
-    if (big >= 0) { const det = BASE_S.capex.filter(c => ['Ремонт', 'Вспомогательное оборудование цеха', 'Техника и мебель', 'Разрешения и бренд'].includes(c.cat) || /Спецодежда|Бренд-стойки|преформы у литейщика/.test(c.name)).map(c => Object.assign(clone(c), { id: newId() })); s.capex.splice(big, 1, ...det); }
+    if (big >= 0) { const det = TEMPLATE.capex.filter(c => ['Ремонт', 'Вспомогательное оборудование цеха', 'Техника и мебель', 'Разрешения и бренд'].includes(c.cat) || /Спецодежда|Бренд-стойки|преформы у литейщика/.test(c.name)).map(c => Object.assign(clone(c), { id: newId() })); s.capex.splice(big, 1, ...det); }
     if (s.h !== N) { if (!s.h) s.staff.forEach(e => { if (e.to >= 26) e.to = N; }); s.h = N; } // прежний горизонт был 26 месяцев: «работает до конца» остаётся «до конца»
-    s.capex.forEach(c => { if (!c.cat) { const b = BASE_S.capex.find(z => z.name === c.name); c.cat = b ? b.cat : /Лини/.test(c.name) ? 'Линии розлива' : /Установк/.test(c.name) ? 'Установки очистки' : /Пресс-форма/.test(c.name) ? 'Пресс-формы' : 'Прочее'; } });
+    s.capex.forEach(c => { if (!c.cat) { const b = TEMPLATE.capex.find(z => z.name === c.name); c.cat = b ? b.cat : /Лини/.test(c.name) ? 'Линии розлива' : /Установк/.test(c.name) ? 'Установки очистки' : /Пресс-форма/.test(c.name) ? 'Пресс-формы' : 'Прочее'; } });
     migrateCalendar(s);
+    if (s.name === TEMPLATE.name) s.name = 'Рабочая копия';
     return s;
   }
-  try { const o = JSON.parse(localStorage.getItem(LS) || 'null'); if (o && o.s && o.s.p && o.s.staff && o.s.capex && o.s.mats) { Object.assign(st, o); migrate(st.s); Object.keys(st.saved || {}).forEach(n => migrate(st.saved[n])); } } catch (e) { st.s = clone(BASE_S); }
-  /* По умолчанию открывается общий сценарий с этим названием (из scenarios.json). «Свежий» посетитель — тот, у кого на экране нетронутая встроенная база и нет ссылки на сценарий */
-  const defShared = () => Object.keys(shared)[0] || ''; // общий сценарий по умолчанию — первый в списке
-  let fresh = st.s.projectStart === S.DEFAULT_START && st.s.name === 'База' && !(st.journal || []).length && JSON.stringify(st.s.p) === JSON.stringify(BASE_S.p) && st.s.capex.length === BASE_S.capex.length && st.s.staff.length === BASE_S.staff.length && !/^#(s|id)=/.test(location.hash || '');
+  let fresh = !/^#(s|id)=/.test(location.hash || '');
+  try {
+    const o = JSON.parse(localStorage.getItem(LS) || 'null');
+    if (o && o.s && o.s.p && o.s.staff && o.s.capex && o.s.mats) {
+      const blank = !(o.journal || []).length && JSON.stringify(o.s) === JSON.stringify(TEMPLATE);
+      Object.assign(st, o);
+      if (blank) st.s = clone(BASE_S);
+      else { migrate(st.s); fresh = false; }
+      Object.values(st.saved || {}).forEach(migrate);
+    }
+  } catch (e) { st.s = clone(BASE_S); }
+  const defShared = () => BASE_S.name;
+  function setShared(file) {
+    shared = readScnFile(file);
+    const ref = shared[embeddedRef.name];
+    BASE_S = migrate(clone(is150(ref) ? ref : embeddedRef));
+    BASE = S.sim(BASE_S);
+  }
   let res = current();
   /* что раскрыто на экране — хранится отдельно от сценариев */
   const UKEY = 'vodaGame.ui'; let ui = { mat: false, staff: false, miss: false, hint: false, last: {} };
@@ -87,6 +109,7 @@
   const saveUi = () => { try { localStorage.setItem(UKEY, JSON.stringify(ui)); } catch (e) { } };
   const persist = () => { try { localStorage.setItem(LS, JSON.stringify({ s: st.s, journal: st.journal.slice(0, 200), saved: st.saved, best: st.best, tab: st.tab, zoom: st.zoom, lev: st.lev })); } catch (e) { } };
   function act(text, fn) {
+    fresh = false;
     const before = res.k; undo.push(JSON.stringify({ s: st.s, journal: st.journal })); if (undo.length > 60) undo.shift();
     fn(st.s); res = current(); mv = { t: Date.now(), from: before };
     st.journal.unshift({ t: stamp(), text, dInv: res.k.invest - before.invest, dPb: (res.k.paybackEst && before.paybackEst) ? res.k.paybackEst - before.paybackEst : 0, pbNow: res.k.paybackEst, pbWas: before.paybackEst });
@@ -104,7 +127,7 @@
   function rerender() { const a = document.activeElement, fid = focusId || (a && a.id), sel = !!focusId; focusId = ''; render(); if (fid) { const e = $(fid); if (e && e.focus) { e.focus(); if (sel && e.select) e.select(); } } }
   function rerenderTab() { const fid = focusId; focusId = ''; renderTabs(); if (fid) { const e = $(fid); if (e && e.focus) e.focus({ preventScroll: true }); } } // перерисовать только вкладку и вернуть фокус на нажатую кнопку
   /* ---------- общие сценарии: файл scenarios.json рядом со страницей видят все, кто открыл ссылку ---------- */
-  let shared = {}, sharedAt = '', shareUrl = '';
+  let shared = readScnFile(snapshot), sharedAt = snapshot.updated || '', shareUrl = '';
   let scnEdit = '', scnArm = ''; // «my:Имя» или «pub:Имя»: строка в режиме переименования / ждёт подтверждения удаления
   const renKey = (map, from, to) => { const out = {}; Object.keys(map).forEach(n => { out[n === from ? to : n] = map[n]; }); return out; }; // переименование с сохранением порядка
   const IN_CLAUDE = !!(window.claude && window.claude.use), TOKKEY = 'vodaGame.ghToken';
@@ -119,16 +142,16 @@
     const fallback = () => embedded ? JSON.parse(embedded.textContent) : null;
     const source = location.protocol === 'file:' ? Promise.resolve(fallback()) :
       fetch('scenarios.json?t=' + Date.now()).then(r => r.ok ? r.json() : fallback()).catch(fallback);
-    source.then(j => { if (!j) return; shared = readScnFile(j); sharedAt = j.updated || '';
-      const dn = defShared(); if (fresh && dn) { fresh = false; st.s = migrate(clone(shared[dn])); st.s.name = dn; st.journal = []; undo = []; res = current(); afterChange(); return; }
-      fresh = false; renderHeader(); if (st.tab === 'scn') renderTabs(); }).catch(() => { fresh = false; }); }
+    source.then(j => { if (!j) return; setShared(j); sharedAt = j.updated || '';
+      if (fresh) { fresh = false; st.s = clone(BASE_S); st.journal = []; undo = []; res = current(); afterChange(); return; }
+      fresh = false; render(); }).catch(() => { fresh = false; }); }
   async function publish(map, msg) { // запись scenarios.json в репозиторий через GitHub API; токен хранится только в браузере владельца
     const tok = getTok(); if (!tok) { toast('Сначала вставьте токен GitHub в поле ниже и нажмите «Запомнить»'); return false; }
     const api = `https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/scenarios.json`, H = { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' };
     try { let sha; const g = await fetch(api, { headers: H }); if (g.status === 200) sha = (await g.json()).sha; else if (g.status === 401 || g.status === 403) { toast('GitHub не принял токен: проверьте срок действия и право Contents: Read and write'); return false; }
       const body = { message: msg, content: b64(new TextEncoder().encode(scnFile(map))) }; if (sha) body.sha = sha;
       const r = await fetch(api, { method: 'PUT', headers: H, body: JSON.stringify(body) }); if (!r.ok) { toast('Не удалось опубликовать: GitHub ответил ' + r.status); return false; }
-      shared = readScnFile({ scenarios: map }); sharedAt = new Date().toISOString(); return true;
+      setShared({ scenarios: map }); sharedAt = new Date().toISOString(); return true;
     } catch (e) { toast('Нет связи с GitHub'); return false; }
   }
   /* ---------- сценарии участников: сервер сайта (Netlify) хранит их для всех ---------- */
@@ -173,14 +196,14 @@
     const status = k.paybackM ? mLabel(k.paybackM) + ' — ' + k.paybackM + '-й месяц из ' + N : 'За 5 лет не хватает ' + mln(-k.cumEnd);
     const hint = k.paybackM ? 'Теперь снижайте бюджет' : k.paybackEst ? 'По текущему темпу окупится в ' + mLabel(k.paybackEst) : 'Проект не выходит в плюс';
     const d = (v, good, txt) => `<span class="delta ${Math.abs(v) < 1e-9 ? '' : good ? 'good' : 'bad'}">${txt}</span>`;
-    const md = dInv === 0 ? 'как в базе' : (dInv > 0 ? '+' : '−') + mln(Math.abs(dInv)).replace(' ₽', '') + ' к базе';
-    const pd = !dPb ? (k.paybackEst ? 'как в базе' : '') : (dPb < 0 ? 'на ' + (-dPb) + ' мес. раньше базы' : 'на ' + dPb + ' мес. позже базы');
+    const md = Math.abs(dInv) < 0.01 ? '' : (dInv > 0 ? '+' : '−') + mln(Math.abs(dInv)) + ' к 150+50';
+    const pd = !dPb ? '' : 'на ' + Math.abs(dPb) + ' мес. ' + (dPb < 0 ? 'раньше' : 'позже') + ' 150+50';
     const verdict = k.paybackM ? 'Окупается' : 'Не окупается', backT = 'Деньги на счёте в конце расчёта (' + ENDL + ') плюс выплаты инвестору — к сумме вложений' + (k.payout > 0 ? '. Инвестору выплачено ' + mln(k.payout) : '');
     const pbN = k.paybackM || k.paybackEst || 0, vals = [k.invest, pbN, k.minCash, k.profitTotal];
     const fm = [v => `${nf1.format(v / 1e6)} <small>млн ₽</small>`, v => v ? (k.paybackM ? '' : '≈ ') + esc(mLabel(Math.round(v))) : 'нет', v => { const t = short(v), sp = t.indexOf(' '); return sp > 0 ? `${t.slice(0, sp)} <small>${t.slice(sp + 1)} ₽</small>` : `${t} <small>₽</small>`; }, v => `${nf1.format(v / 1e6)} <small>млн ₽</small>`];
     const tiles = [
-      ['Вносит инвестор', fm[0](vals[0]), d(0, false, k.lastInvM ? 'последний взнос — ' + esc(mLabel(k.lastInvM)) : 'взносы не нужны')],
-      ['Окупаемость', fm[1](vals[1]), d(0, false, k.paybackM ? 'на ' + ord(k.paybackM) + ' месяце' : k.paybackEst ? 'за пределами 5 лет' : 'проект не выходит в плюс')],
+      ['Вносит инвестор', fm[0](vals[0]), d(0, false, k.lastInvM ? 'последний взнос — ' + esc(mLabel(k.lastInvM)) : 'взносы не нужны') + (md ? d(dInv, dInv < 0, md) : '')],
+      ['Окупаемость', fm[1](vals[1]), d(0, false, k.paybackM ? 'на ' + ord(k.paybackM) + ' месяце' : k.paybackEst ? 'за пределами 5 лет' : 'проект не выходит в плюс') + (pd ? d(dPb, dPb < 0, pd) : '')],
       ['Минимум на счёте', fm[2](vals[2]), d(k.minCash < 0 ? 1 : 0, false, esc(res.calendar.dateOf(k.minCashDay).text))],
       ['Прибыль за 5 лет', fm[3](vals[3]), d(0, false, 'после налогов<br>EBITDA ' + mln(k.ebitdaTotal).replace(/ (?=млн|₽)/g, ' '))]];
     const aM = v => Math.abs(v) >= 950000 ? nf1.format(Math.abs(v) / 1e6) + ' млн ₽' : nf0.format(Math.abs(v) / 1e3) + ' тыс. ₽', sM = v => (v < 0 ? '−' : '+') + aM(v);
@@ -359,7 +382,7 @@
   const CATS = ['Линии розлива', 'Установки очистки', 'Ремонт', 'Вспомогательное оборудование цеха', 'Пресс-формы', 'Техника и мебель', 'Разрешения и бренд', 'Прочее'];
   const BT = S.FMT.map(f => [f[0], f[2], f[1]]); // форматы бутылки: ключ, подпись, литров
   const byF = (p, pre) => BT.map(b => +p[pre + b[0]] || 0), sumA = a => a.reduce((q, v) => q + v, 0), notSold = '<span class="tag">не продаётся</span>';
-  /* маркер отличия от базы: точка у поля; щелчок возвращает базовое значение.
+  /* маркер отличия от 150+50: точка у поля; щелчок возвращает базовое значение.
      Выключено по решению владельца: базовый сценарий — просто шаблон, отличия от него у полей не подсвечиваются */
   const MARKS = false;
   let DIFF = null; const FIRSTF = { staff: 'name', capex: 'name', plan: 'month', batch: 'type' };
@@ -367,19 +390,22 @@
     ['staff', 'capex', 'plan'].forEach(L => pairUp(BASE_S[L], s[L]).forEach(pr => { if (pr[1]) d[L].set(pr[1].id, pr[0] || null); else d.removed[L].push(pr[0]); })); DIFF = d; }
   const dvP = (k, x) => { const mt = Meta.by[k]; return k === 'payout_on' ? (x ? 'да' : 'нет') : mt.opts ? ((mt.opts.find(o => o[0] === x) || [0, x])[1]) : disp(x, mt.fmt); };
   const dot = (act, title) => `<button type="button" class="dm" data-act="${act}" title="${esc(title)}" aria-label="${esc(title)}"></button>`;
-  const backTo = v => 'Отличается от базы. Щёлкните, чтобы вернуть: ' + v;
+  const backTo = v => 'Отличается от 150+50. Щёлкните, чтобы вернуть: ' + v;
   function baseOf(kind, id, field) { // значение этого поля в базовом сценарии; undefined — сравнивать не с чем
     const s = st.s;
     if (kind === 'p') return { cur: s.p[id], base: BASE_S.p[id] };
     if (kind === 'ut') { const b = BASE_S.utypes.find(x => x.id === id), c = s.utypes.find(x => x.id === id); return b && c ? { cur: c[field], base: b[field] } : null; }
     if (kind === 'mat') { const b = BASE_S.mats.find(x => x.key === id), c = s.mats.find(x => x.key === id); return b && c ? { cur: +c[field] || 0, base: +b[field] || 0 } : null; }
     if (kind === 'contrib') return { cur: +s.contrib[id] || 0, base: 0 };
-    if (kind === 'batch') return { added: true };
+    if (kind === 'batch') {
+      const b = BASE_S.batches.find(x => x.id === id), c = s.batches.find(x => x.id === id);
+      return b && c ? { cur: c[field], base: b[field] } : { added: true };
+    }
     if (DIFF && DIFF[kind]) { const c = s[kind].find(x => x.id === id), b = DIFF[kind].get(id); if (!c) return null; if (!b) return { added: true }; if (kind === 'capex' && field === 'amount' && c.auto) return null;
       const norm = v => field === 'reserve' ? !!v : field === 'cat' ? (v || 'Прочее') : (field === 'amount' || field === 'salary' || field === 'liters') ? (+v || 0) : field === 'day' ? (v || 10) : v; return { cur: norm(c[field]), base: norm(b[field]) }; }
     return null; }
   function markFor(bind, f) { if (!MARKS) return ''; const a = bind.split(':'), kind = a[0], id = a[1], field = a[2], r = baseOf(kind, id, field); if (!r) return '';
-    if (r.added) return field === FIRSTF[kind] ? dot('revadd:' + kind + ':' + id, 'Этой строки нет в базе. Щёлкните, чтобы убрать её') : '';
+    if (r.added) return field === FIRSTF[kind] ? dot('revadd:' + kind + ':' + id, 'Этой строки нет в 150+50. Щёлкните, чтобы убрать её') : '';
     if (r.cur === r.base) return '';
     const shown = kind === 'p' ? dvP(id, r.base) : field === 'type' ? tOf(BASE_S, r.base).name : field === 'reserve' ? (r.base ? 'с резервом' : 'без резерва') : field === 'cat' || field === 'name' ? r.base : disp(r.base, f);
     return dot('rev:' + bind, backTo(shown)); }
@@ -400,7 +426,7 @@
   let focusId = '';
   const plur = (n, a, b, c3) => { const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a : d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c3; };
   const capCats = s => CATS.concat(s.capex.map(x => x.cat || 'Прочее').filter(x => !CATS.includes(x)).filter((x, i, a) => a.indexOf(x) === i));
-  const removedChip = L => (MARKS && DIFF && DIFF.removed[L].length) ? `<span class="rmchip">${dot('revdel:' + L, 'Вернуть убранные строки базы: ' + DIFF.removed[L].map(b => b.name || mLabel(b.month)).join('; '))}убрано ${DIFF.removed[L].length}</span>` : '';
+  const removedChip = L => (MARKS && DIFF && DIFF.removed[L].length) ? `<span class="rmchip">${dot('revdel:' + L, 'Вернуть убранные строки 150+50: ' + DIFF.removed[L].map(b => b.name || mLabel(b.month)).join('; '))}убрано ${DIFF.removed[L].length}</span>` : '';
   function pIn(k) { const mt = Meta.by[k], f = mt.fmt, v = st.s.p[k];
     if (f === 'month') return monthSel('p-' + k, 'p:' + k, v);
     if (f === 'opt') return wrapM('p:' + k, f, `<select id="p-${k}" data-bind="p:${k}" data-fmt="int">${mt.opts.map(o => `<option value="${o[0]}"${o[0] === v ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`);
@@ -446,13 +472,15 @@
       pb: r.pb ? esc(mLabel(r.pb)) : r.est ? '≈ ' + esc(mLabel(r.est)) : 'нет' }; };
   const levVal = i => (st.lev && st.lev[i] != null) ? st.lev[i] : LEVERS[i].d;
   const levText = (i, s) => { const lv = LEVERS[i], v = levVal(i); return lv.abs ? lv.a(s) + ': ' + v + ' ' + lv.u : lv.a(s) + ' ' + (v > 0 ? '+' : '−') + trim(Math.abs(v), 2) + ' ' + lv.u; };
-  /* ---------- разбор отличий от базы (для рычагов и карты трат); в «Резюме» не показывается ---------- */
+  /* ---------- разбор отличий от 150+50 (для рычагов и карты трат); в «Резюме» не показывается ---------- */
   function pairUp(bl, sl) { const used = new Set(), out = []; bl.forEach(b => { let m = sl.find(x => x.id === b.id && !used.has(x)); if (!m) m = sl.find(x => x.name === b.name && !used.has(x)); if (m) used.add(m); out.push([b, m || null]); }); sl.forEach(x => { if (!used.has(x)) out.push([null, x]); }); return out; }
   function diffScenario(s) {
     const B = BASE_S, out = [], add = (g, text, fn) => out.push({ g, text, fn });
     Meta.groups.forEach(gr => gr.items.forEach(it => { const k = it[0], mt = Meta.by[k]; if (B.p[k] === s.p[k]) return; const dv = x => k === 'payout_on' ? (x ? 'да' : 'нет') : mt.opts ? ((mt.opts.find(o => o[0] === x) || [0, x])[1]) : disp(x, mt.fmt); add(gr.title, `${mt.label}: ${dv(B.p[k])} → ${dv(s.p[k])}`, z => { z.p[k] = s.p[k]; }); }));
     s.utypes.forEach(un => { const b = B.utypes.find(x => x.id === un.id); if (!b) return; [['l', 'литров в сутки', 'int'], ['price', 'цена одной', 'money'], ['start', 'штук на старте', 'int']].forEach(f => { if (b[f[0]] !== un[f[0]]) add('Установки', `${un.name}, ${f[1]}: ${disp(b[f[0]], f[2])} → ${disp(un[f[0]], f[2])}`, z => { z.utypes.find(x => x.id === un.id)[f[0]] = un[f[0]]; }); }); });
-    s.batches.forEach(bt => add('Установки', `Докупка: ${bt.qty} × ${tOf(s, bt.type).name}, запуск ${mLabel(bt.month)}`, z => { z.batches.push(clone(bt)); }));
+    const orders = list => list.map(t => [t.type,t.qty,t.month].join('/')).sort().join('|');
+    if (orders(B.batches) !== orders(s.batches)) add('Установки', 'Изменён план докупки установок', z => { z.batches = clone(s.batches); });
+    if (B.projectStart !== s.projectStart) add('Календарь', 'Изменён старт проекта', z => { z.projectStart = s.projectStart; });
     const pk = pl => pl.slice().sort((a, b) => a.month - b.month).map(q => q.month + ':' + q.liters + (q.pet != null ? ':' + q.pet : '')).join('|'), pt = pl => pl.slice().sort((a, b) => a.month - b.month).map(q => 'с ' + mLabel(q.month) + ' — ' + pcs(q.liters) + ' л' + (q.pet != null && S.mixOn(s.p) ? ', ПЭТ ' + Math.round(q.pet * 100) + ' %' : '')).join(', ');
     if (pk(B.plan) !== pk(s.plan)) add('Продажи и цены', `План продаж: ${pt(B.plan)} → ${pt(s.plan)}`, z => { z.plan = clone(s.plan); });
     pairUp(B.staff, s.staff).forEach(pr => { const b = pr[0], x = pr[1];
@@ -789,7 +817,7 @@
         <p><b>Что такое «Резерв».</b> Галочка значит: к этой строке добавить ${show(p.contingency, 'pct')} % сверху на непредвиденное — подорожание, доставку, монтаж, курс. Строка 1 000 000 ₽ с галочкой обойдётся в ${nf0.format(1e6 * (1 + p.contingency))} ₽. Снимайте галочку там, где сумма твёрдая и удорожания не будет: депозит, договор с фиксированной ценой. Сам процент меняется во вкладке «Расходы».</p>`) +
         `<div class="tbl"><table class="cx"><thead><tr><th>Статья</th><th class="r">Сумма, ₽</th><th>Месяц оплаты</th><th class="r">День</th><th title="Добавить к строке резерв на непредвиденное">Резерв ${show(p.contingency, 'pct')} %</th><th></th></tr></thead>` +
         used.map(cat => { const rows = rowsOf(cat), open = cxOpen.has(cat), nd = MARKS ? rows.reduce((a, x) => a + diffN(x), 0) : 0;
-          return `<tbody><tr class="cat" data-act="cx:${cats.indexOf(cat)}"><td><button type="button" class="catbtn" aria-expanded="${open}"><span class="chev">${open ? '▾' : '▸'}</span>${esc(cat)}</button><span class="catn">${rows.length} ${plur(rows.length, 'строка', 'строки', 'строк')}</span>${nd ? `<span class="dmc" title="Отличий от базы в разделе: ${nd}. Раскройте раздел, чтобы увидеть их и вернуть">${nd}</span>` : ''}<button type="button" class="addin" data-act="add:capex:${cats.indexOf(cat)}" title="Добавить строку в раздел «${esc(cat)}»" aria-label="Добавить строку в раздел «${esc(cat)}»">＋</button></td><td class="r">${rub(rows.reduce((a, x) => a + amt(x), 0))}</td><td colspan="4"></td></tr>` + (open ? rows.map(line).join('') : '') + '</tbody>'; }).join('') +
+          return `<tbody><tr class="cat" data-act="cx:${cats.indexOf(cat)}"><td><button type="button" class="catbtn" aria-expanded="${open}"><span class="chev">${open ? '▾' : '▸'}</span>${esc(cat)}</button><span class="catn">${rows.length} ${plur(rows.length, 'строка', 'строки', 'строк')}</span>${nd ? `<span class="dmc" title="Отличий от 150+50 в разделе: ${nd}. Раскройте раздел, чтобы увидеть их и вернуть">${nd}</span>` : ''}<button type="button" class="addin" data-act="add:capex:${cats.indexOf(cat)}" title="Добавить строку в раздел «${esc(cat)}»" aria-label="Добавить строку в раздел «${esc(cat)}»">＋</button></td><td class="r">${rub(rows.reduce((a, x) => a + amt(x), 0))}</td><td colspan="4"></td></tr>` + (open ? rows.map(line).join('') : '') + '</tbody>'; }).join('') +
         `<tfoot><tr><td>Итого по списку</td><td class="r">${rub(s.capex.reduce((a, x) => a + amt(x), 0))}</td><td colspan="4">с резервом и докупкой установок: ${mln(k.capexTotal)}</td></tr></tfoot></table></div>
       ${hidAuto ? `<p class="tnote2">Скрыто ${hidAuto} ${plur(hidAuto, 'автоматическая строка', 'автоматические строки', 'автоматических строк')} «Установки очистки на старте»: установок с ценой на старте нет, платить по ним нечего. Они вернутся сами, если на вкладке «Установки и линия» поставить на старт тип с ценой.</p>` : ''}
       <div class="row"><button class="btn" data-act="add:capex">＋ Строка в «Прочее»</button><button class="btn" data-act="cxall">${used.every(cat => cxOpen.has(cat)) ? 'Свернуть все разделы' : 'Раскрыть все разделы'}</button>${removedChip('capex')}</div>`;
@@ -907,7 +935,7 @@
         : ` <button class="btn sm icon" data-act="rn:${kind}:${esc(n)}" title="Переименовать" aria-label="Переименовать «${esc(n)}»">${IC.pen}</button><button class="btn sm icon bin" data-act="scdel:${kind}:${esc(n)}" title="Удалить" aria-label="Удалить «${esc(n)}»">${IC.bin}</button>`;
       const gripOf = (kind, n) => `<button type="button" class="grip" id="sg-${kind}-${esc(n)}" data-sg="${kind}:${esc(n)}" title="Перетащите, чтобы поменять порядок сценариев. С клавиатуры — стрелки вверх и вниз" aria-label="Переместить сценарий «${esc(n)}»"><svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></g></svg></button>`;
       const scnMonth = (kk,i) => { const first = S.calendar(kk.projectStart).MONTHS[0], d = new Date(Date.UTC(first.y,first.m+i-1,1)); return S.MON[d.getUTCMonth()]+' '+d.getUTCFullYear(); };
-      const row = (n, kk, btns, nm, kind) => `<tr${kind ? ' class="scn"' : ''}><td>${kind ? `<div class="nm">${gripOf(kind, n)}<span class="snm">${nm || esc(n)}</span>${kind === 'pub' && n === defShared() && scnEdit !== 'pub:' + n ? '<span class="tag">по умолчанию</span>' : ''}</div>` : (nm || esc(n))}</td><td class="r">${mln(kk.invest)}</td><td>${kk.paybackM ? esc(scnMonth(kk,kk.paybackM)) : kk.paybackEst ? '≈ ' + esc(scnMonth(kk,kk.paybackEst)) : 'нет'}</td><td class="r">${mln(kk.profitTotal)}</td><td class="r">${short(kk.minCash)} ₽</td><td class="r">${kk.headMax}</td><td style="white-space:nowrap">${btns}</td></tr>`;
+      const row = (n, kk, btns, nm, kind) => `<tr${kind ? ' class="scn"' : ''}><td>${kind ? `<div class="nm">${gripOf(kind, n)}<span class="snm">${nm || esc(n)}</span>${kind === 'pub' && n === defShared() && scnEdit !== 'pub:' + n ? '<span class="tag">эталон 150+50</span>' : ''}</div>` : (nm || esc(n))}</td><td class="r">${mln(kk.invest)}</td><td>${kk.paybackM ? esc(scnMonth(kk,kk.paybackM)) : kk.paybackEst ? '≈ ' + esc(scnMonth(kk,kk.paybackEst)) : 'нет'}</td><td class="r">${mln(kk.profitTotal)}</td><td class="r">${short(kk.minCash)} ₽</td><td class="r">${kk.headMax}</td><td style="white-space:nowrap">${btns}</td></tr>`;
       const head = '<thead><tr><th>Сценарий</th><th class="r">Вносит инвестор</th><th>Окупаемость</th><th class="r">Прибыль за 5 лет</th><th class="r">Минимум на счёте</th><th class="r">Людей</th><th></th></tr></thead>';
       const pub = Object.keys(shared), mine = Object.keys(st.saved), tok = getTok();
       const pbT = x => x.pb ? esc(mLabel(x.pb)) : x.est ? '≈ ' + esc(mLabel(x.est)) : 'нет', adm = lsGet('vodaGame.admin');
@@ -919,10 +947,10 @@
         (remote.items.length ? remote.items.map(x => `<tr><td>${esc(x.name)}</td>${anyAuthor ? `<td>${hasAuthor(x) ? esc(x.author) : ''}</td>` : ''}<td class="calc">${esc(new Date(x.created).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</td><td class="r">${mln(x.invest || 0)}</td><td>${pbT(x)}</td><td style="white-space:nowrap"><button class="btn sm" data-act="open:web:${esc(x.id)}">Открыть</button>${remote.canHide && adm ? ` <button class="btn sm" data-act="webdel:${esc(x.id)}">Убрать</button>` : ''}</td></tr>`).join('') : `<tr><td colspan="${anyAuthor ? 6 : 5}" class="calc">Пока никто ничего не опубликовал. Будьте первым.</td></tr>`) + `</tbody></table></div>
       ${remote.canHide ? `<div class="row"><input id="admcode" type="password" autocomplete="off" placeholder="Код владельца — чтобы убирать сценарии" style="max-width:320px;flex:1" value="${esc(adm)}" aria-label="Код владельца"><button class="btn sm" data-act="admsave">Запомнить</button></div>` : ''}`;
       const fileBlock = (remote.on && !pub.length) ? '' : `<h3>Общие сценарии из файла — видят все, кто открыл ссылку</h3>
-      <p>Лежат в файле <code>scenarios.json</code> рядом со страницей. Любой посетитель может открыть общий сценарий и играть от него; его правки остаются только у него.${IN_CLAUDE ? '' : ' Первый в списке открывается по умолчанию у новых посетителей и по кнопке «Начать с базы». Порядок меняется перетаскиванием за точки слева; в том же порядке сценарии стоят в списке выбора наверху. Перетаскивание, карандаш и корзина меняют файл для всех — для этого нужен токен GitHub (внизу страницы).'}${sharedAt ? ' Обновлено: ' + esc(new Date(sharedAt).toLocaleString('ru-RU')) + '.' : ''}</p>
+      <p>Лежат в файле <code>scenarios.json</code> рядом со страницей. Любой посетитель может открыть общий сценарий и играть от него; его правки остаются только у него.${IN_CLAUDE ? '' : ' У новых посетителей открывается 150+50. К нему можно вернуться через меню «Ещё действия». Порядок списка на выбор эталона не влияет. Порядок меняется перетаскиванием за точки слева; в том же порядке сценарии стоят в списке выбора наверху. Перетаскивание, карандаш и корзина меняют файл для всех — для этого нужен токен GitHub (внизу страницы).'}${sharedAt ? ' Обновлено: ' + esc(new Date(sharedAt).toLocaleString('ru-RU')) + '.' : ''}</p>
       <div class="tbl"><table>${head}<tbody>` + (pub.length ? pub.map(n => row(n, S.sim(shared[n]).k, `<button class="btn sm" data-act="open:pub:${esc(n)}">Открыть</button>${IN_CLAUDE ? '' : tools('pub', n)}`, nameCell('pub', n), IN_CLAUDE ? '' : 'pub')).join('') : '<tr><td colspan="7" class="calc">Общих сценариев пока нет.</td></tr>') + `</tbody></table></div>`;
       return web + fileBlock + `<h3>Мои сценарии — только в этом браузере</h3>
-      <div class="tbl"><table>${head}<tbody>${row('База (исходные цифры)', BASE.k, '<button class="btn sm" data-act="open:База">Открыть</button>')}${row('Сейчас на экране: ' + s.name, k, '')}` + mine.map(n => row(n, S.sim(st.saved[n]).k, `<button class="btn sm" data-act="open:my:${esc(n)}">Открыть</button>${!IN_CLAUDE && !remote.on ? ` <button class="btn sm" data-act="pub1:${esc(n)}">Сделать общим</button>` : ''}${tools('my', n)}`, nameCell('my', n), 'my')).join('') + `</tbody></table></div>
+      <div class="tbl"><table>${head}<tbody>${row('Сейчас на экране: ' + s.name, k, '')}` + mine.map(n => row(n, S.sim(st.saved[n]).k, `<button class="btn sm" data-act="open:my:${esc(n)}">Открыть</button>${!IN_CLAUDE && !remote.on ? ` <button class="btn sm" data-act="pub1:${esc(n)}">Сделать общим</button>` : ''}${tools('my', n)}`, nameCell('my', n), 'my')).join('') + `</tbody></table></div>
       <div class="row"><button class="btn" data-act="expscn">Скачать мои сценарии файлом</button><button class="btn" data-act="impscn">Загрузить сценарии из файла</button><input type="file" id="imp" accept=".json,application/json" hidden>${IN_CLAUDE ? '' : '<button class="btn" data-act="sharelink">Ссылка на сценарий с экрана</button>'}</div>
       ${shareUrl ? `<div class="row"><code id="shareurl" class="linkbox">${esc(shareUrl)}</code><span style="color:var(--muted)">Отправьте ссылку — у получателя откроется этот сценарий.</span></div>` : ''}
       ` + (remote.on ? '' : IN_CLAUDE ? '<p>Публиковать общие сценарии можно со страницы на сайте. Здесь, внутри Claude, доступны просмотр общих, скачивание и загрузка файлом.</p>' : `<h3>Публикация общих сценариев — только для владельца</h3>
@@ -972,8 +1000,8 @@
       '</b></span><span>Первая выплата · <b>' + status + '</b></span><span>Возврат всех взносов · <b>' +
       (k.investorM ? mLabel(k.investorM) : '—') + '</b></span>' +
       '<small style="flex-basis:100%;color:var(--muted)">Выплаты возможны в конце месяца, когда подключены все установки и розлив достиг 99,9% мощности воды или линии. Сохраняем подушку и деньги на платежи следующих трёх месяцев.</small>';
-    const names = Object.keys(st.saved), pub = Object.keys(shared), cur = st.s.name, mine = names.includes(cur), isPub = !mine && pub.includes(cur), webIt = remote.items.find(x => x.id === st.s.web && x.name === cur), isWeb = !mine && !isPub && !!webIt, known = cur === 'База' || mine || isPub || isWeb;
-    $('scn').innerHTML = `<option value="База"${cur === 'База' ? ' selected' : ''}>База (исходные цифры)</option>` +
+    const names = Object.keys(st.saved), pub = Object.keys(shared), cur = st.s.name, mine = names.includes(cur) && !(cur === defShared() && JSON.stringify(st.s) === JSON.stringify(BASE_S)), isPub = !mine && pub.includes(cur), webIt = remote.items.find(x => x.id === st.s.web && x.name === cur), isWeb = !mine && !isPub && !!webIt, known = mine || isPub || isWeb;
+    $('scn').innerHTML =
       (remote.items.length ? `<optgroup label="На сайте — видят все">${remote.items.map(x => `<option value="web:${esc(x.id)}"${isWeb && x.id === st.s.web ? ' selected' : ''}>${esc(x.name)}${hasAuthor(x) ? ' — ' + esc(x.author) : ''}</option>`).join('')}</optgroup>` : '') +
       (pub.length ? `<optgroup label="Общие — видят все">${pub.map(n => `<option value="pub:${esc(n)}"${isPub && n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>` : '') +
       (names.length ? `<optgroup label="Мои — только в этом браузере">${names.map(n => `<option value="my:${esc(n)}"${mine && n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>` : '') +
@@ -994,7 +1022,7 @@
     if (to > from) to--; to = Math.max(0, Math.min(names.length - 1, to)); if (to === from) return; names.splice(to, 0, names.splice(from, 1)[0]);
     const out = {}; names.forEach(q => { out[q] = map[q]; }); focusId = 'sg-' + kind + '-' + n;
     if (kind === 'my') { st.saved = out; persist(); rerender(); return; }
-    toast('Сохраняю порядок общих сценариев…'); publish(out, 'Порядок общих сценариев: «' + n + '» — на ' + (to + 1) + '-е место').then(ok => { if (ok) { focusId = 'sg-' + kind + '-' + n; rerender(); toast(to === 0 ? '«' + n + '» теперь первый: он открывается по умолчанию у новых посетителей' : 'Порядок общих сценариев сохранён. У остальных он обновится через одну-две минуты.'); } }); }
+    toast('Сохраняю порядок общих сценариев…'); publish(out, 'Порядок общих сценариев: «' + n + '» — на ' + (to + 1) + '-е место').then(ok => { if (ok) { focusId = 'sg-' + kind + '-' + n; rerender(); toast('Порядок общих сценариев сохранён. Эталон 150+50 не изменился.'); } }); }
   let rowDrag = null;
   document.addEventListener('pointerdown', e => { const g = e.target.closest && e.target.closest('.grip'); if (!g || e.button > 0) return; const sel = g.dataset.sg ? 'tr.scn' : 'tr.sub', tr = g.closest(sel); if (!tr) return; e.preventDefault(); g.focus();
     rowDrag = { id: g.dataset.grip, sg: g.dataset.sg || '', sel, tb: tr.parentNode, to: -1 }; tr.classList.add('rowdrag'); document.body.classList.add('rowdragging'); try { g.setPointerCapture(e.pointerId); } catch (x) { } });
@@ -1035,7 +1063,7 @@
     const who = kind === 'staff' ? (it.name || 'Сотрудник') : kind === 'capex' ? '«' + it.name + '»' : kind === 'batch' ? 'Партия ' + tOf(s, it.type).name + ' ×' + it.qty : 'План продаж с ' + mLabel(it.month), dz = x => field === 'type' ? tOf(s, x).name : disp(x, f);
     act(field === 'name' ? `Переименовано: ${old} → ${v}` : `${who}, ${FLD[field]}: ${dz(old)} → ${dz(v)}`, () => { it[field] = v; });
   });
-  function loadScn(val) { if (val.indexOf('web:') === 0) { openWeb(val.slice(4)); return; } const pub = val.indexOf('pub:') === 0, name = val.replace(/^(pub|my):/, ''), src = name === 'База' && !pub && val === 'База' ? BASE_S : pub ? shared[name] : st.saved[name]; if (!src) return;
+  function loadScn(val) { fresh = false; if (val.indexOf('web:') === 0) { openWeb(val.slice(4)); return; } const pub = val.indexOf('pub:') === 0, name = val === 'reference' ? defShared() : val.replace(/^(pub|my):/, ''), src = val === 'reference' ? BASE_S : pub ? shared[name] : st.saved[name]; if (!src) return;
     undo.push(JSON.stringify({ s: st.s, journal: st.journal })); st.s = migrate(clone(src)); st.s.name = name; st.journal = []; res = current(); afterChange(); toast('Открыт сценарий «' + name + '»' + (pub ? ' из общих' : '')); }
   function importFile(inp) { const f = inp.files && inp.files[0]; if (!f) return; const rd = new FileReader();
     rd.onload = () => { try { const map = readScnFile(JSON.parse(rd.result)), n = Object.keys(map); if (!n.length) throw 0; n.forEach(k => { st.saved[k] = map[k]; }); persist(); render(); toast('Загружено сценариев: ' + n.length + '. Они в списке «Мои».'); } catch (e) { toast('В файле нет сценариев этой игры'); } inp.value = ''; };
@@ -1103,9 +1131,9 @@
       case 'theme': theme = theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem(TKEY, theme); } catch (x) { } applyTheme(); render(); break;
       case 'pan': { const sc = $('tl-scroll'); stopPlay(); sc.scrollBy({ left: +a[1] * sc.clientWidth * 0.8, behavior: 'smooth' }); break; }
       case 'undo': if (undo.length) { const o = JSON.parse(undo.pop()), was = res.k; st.s = o.s; st.journal = o.journal; res = current(); mv = { t: Date.now(), from: was }; persist(); render(); toast('Ход отменён'); } break;
-      case 'reset': loadScn(defShared() ? 'pub:' + defShared() : 'База'); break;
+      case 'reset': loadScn('reference'); break;
       case 'open': loadScn(a.slice(1).join(':')); break;
-      case 'save': $('savebox').hidden = false; $('b-save').hidden = true; $('scnname').value = s.name === 'База' ? '' : s.name; $('b-savepub').hidden = !remote.on; $('scncode').hidden = !(remote.on && remote.needCode); $('scncode').value = lsGet('vodaGame.team'); $('scnname').focus(); break;
+      case 'save': $('savebox').hidden = false; $('b-save').hidden = true; $('scnname').value = s.name === defShared() ? '' : s.name; $('b-savepub').hidden = !remote.on; $('scncode').hidden = !(remote.on && remote.needCode); $('scncode').value = lsGet('vodaGame.team'); $('scnname').focus(); break;
       case 'savecancel': $('savebox').hidden = true; $('b-save').hidden = false; break;
       case 'saveok': case 'savepub': { const n = $('scnname').value.trim(); if (!n || n === 'База') { toast('Дайте сценарию своё название'); break; }
         const code = $('scncode').hidden ? '' : $('scncode').value.trim(); if (a[0] === 'savepub' && remote.needCode && !code) { toast('Впишите код команды'); break; }
@@ -1140,14 +1168,14 @@
         if (all) closeThen($('panel').querySelectorAll('tr.sub'), () => { used.forEach(cat => cxOpen.delete(cat)); if (st.tab === 'capex') renderTabs(); }); else { used.forEach(cat => cxOpen.add(cat)); reveal = 'cxall'; renderTabs(); reveal = null; } break; }
       case 'rev': { const kind = a[1], id = a[2], field = a[3], r = baseOf(kind, id, field); if (!r || r.added) break; const f = kind === 'p' ? Meta.by[id].fmt : ({ salary: 'money', amount: 'money', ship: 'money', price: 'money', from: 'month', to: 'month', month: 'month', first: 'month', group: 'group', reserve: 'bool' }[field] || 'int');
         const sh = v => kind === 'p' ? dvP(id, v) : (field === 'name' || field === 'cat') ? v : field === 'type' ? tOf(BASE_S, v).name : disp(v, f);
-        if (kind === 'p') act(`Возврат к базе — ${Meta.by[id].label}: ${sh(r.cur)} → ${sh(r.base)}`, () => { s.p[id] = BASE_S.p[id]; });
-        else if (kind === 'ut') { const un = s.utypes.find(x => x.id === id); act(`Возврат к базе — ${un.name}, ${FLD[field]}: ${sh(r.cur)} → ${sh(r.base)}`, () => { un[field] = r.base; }); }
-        else if (kind === 'mat') { const mt = s.mats.find(x => x.key === id); act(`Возврат к базе — ${mt.name}, ${FLD[field]}: ${sh(r.cur)} → ${sh(r.base)}`, () => { mt[field] = r.base; }); }
-        else if (kind === 'contrib') act(`Возврат к базе — факт взноса за ${mLabel(+id)} убран`, () => { delete s.contrib[id]; });
-        else { const it = s[kind].find(x => x.id === id), b = DIFF[kind].get(id); act(`Возврат к базе — ${it.name || 'План продаж'}, ${FLD[field] || field}: ${sh(r.cur)} → ${sh(r.base)}`, () => { it[field] = b[field]; }); }
+        if (kind === 'p') act(`Возврат к 150+50 — ${Meta.by[id].label}: ${sh(r.cur)} → ${sh(r.base)}`, () => { s.p[id] = BASE_S.p[id]; });
+        else if (kind === 'ut') { const un = s.utypes.find(x => x.id === id); act(`Возврат к 150+50 — ${un.name}, ${FLD[field]}: ${sh(r.cur)} → ${sh(r.base)}`, () => { un[field] = r.base; }); }
+        else if (kind === 'mat') { const mt = s.mats.find(x => x.key === id); act(`Возврат к 150+50 — ${mt.name}, ${FLD[field]}: ${sh(r.cur)} → ${sh(r.base)}`, () => { mt[field] = r.base; }); }
+        else if (kind === 'contrib') act(`Возврат к 150+50 — факт взноса за ${mLabel(+id)} убран`, () => { delete s.contrib[id]; });
+        else { const it = s[kind === 'batch' ? 'batches' : kind].find(x => x.id === id), b = kind === 'batch' ? BASE_S.batches.find(x => x.id === id) : DIFF[kind].get(id); act(`Возврат к 150+50 — ${it.name || 'План продаж'}, ${FLD[field] || field}: ${sh(r.cur)} → ${sh(r.base)}`, () => { it[field] = b[field]; }); }
         break; }
-      case 'revadd': { const L = a[1] === 'batch' ? 'batches' : a[1], arr = s[L], it = arr.find(x => x.id === a[2]); if (!it) break; act('Возврат к базе — убрана строка, которой нет в базе: ' + (it.name || (L === 'batches' ? tOf(s, it.type).name + ' ×' + it.qty : 'план с ' + mLabel(it.month))), () => { arr.splice(arr.indexOf(it), 1); }); break; }
-      case 'revdel': { const L = a[1], list = DIFF.removed[L].slice(); if (!list.length) break; act('Возврат к базе — возвращены убранные строки: ' + list.map(b => b.name || mLabel(b.month)).join('; '), () => { list.forEach(b => { s[L].push(clone(b)); if (L === 'capex') cxOpen.add(b.cat || 'Прочее'); }); }); break; }
+      case 'revadd': { const L = a[1] === 'batch' ? 'batches' : a[1], arr = s[L], it = arr.find(x => x.id === a[2]); if (!it) break; act('Возврат к 150+50 — убрана строка, которой нет в 150+50: ' + (it.name || (L === 'batches' ? tOf(s, it.type).name + ' ×' + it.qty : 'план с ' + mLabel(it.month))), () => { arr.splice(arr.indexOf(it), 1); }); break; }
+      case 'revdel': { const L = a[1], list = DIFF.removed[L].slice(); if (!list.length) break; act('Возврат к 150+50 — возвращены убранные строки: ' + list.map(b => b.name || mLabel(b.month)).join('; '), () => { list.forEach(b => { s[L].push(clone(b)); if (L === 'capex') cxOpen.add(b.cat || 'Прочее'); }); }); break; }
       case 'tok': { const v = ($('ghtok').value || '').trim(); if (!v) { toast('Вставьте токен в поле'); break; } try { localStorage.setItem(TOKKEY, v); } catch (x) { } renderTabs(); toast('Токен сохранён в этом браузере'); break; }
       case 'tokdel': try { localStorage.removeItem(TOKKEY); } catch (x) { } renderTabs(); toast('Токен удалён из браузера'); break;
       case 'pub1': { const n = a.slice(1).join(':'), src = st.saved[n]; if (!src) break; const map = Object.assign({}, shared); map[n] = clone(src); t.disabled = true; publish(map, 'Общий сценарий: ' + n).then(ok => { if (ok) { render(); toast('«' + n + '» опубликован. Остальные увидят его через одну-две минуты.'); } else t.disabled = false; }); break; }
@@ -1155,7 +1183,7 @@
       case 'rnno': scnEdit = ''; renderTabs(); break;
       case 'rnok': { const kind = scnEdit.split(':')[0], from = scnEdit.slice(kind.length + 1), inp = $('rn-inp'), to = inp ? inp.value.trim().replace(/\s+/g, ' ') : ''; if (!from) break;
         if (!to || to === from) { scnEdit = ''; renderTabs(); break; }
-        if (to === 'База') { toast('Название «База» занято встроенным сценарием'); break; }
+        if (to === 'База') { toast('Выберите другое название'); break; }
         if ((kind === 'pub' ? shared : st.saved)[to]) { toast('Сценарий «' + to + '» уже есть — выберите другое название'); break; }
         if (kind === 'my') { if (!st.saved[from]) { scnEdit = ''; renderTabs(); break; } st.saved = renKey(st.saved, from, to); st.saved[to].name = to; if (s.name === from) s.name = to; scnEdit = ''; persist(); render(); toast('«' + from + '» теперь называется «' + to + '»'); break; }
         if (!shared[from]) { scnEdit = ''; renderTabs(); break; }
