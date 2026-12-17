@@ -287,7 +287,7 @@
       m.contrib[k] = +s.contrib[i] || 0;
     }
     // --- 4. по дням: деньги, склад
-    const d = { cash: new Float64Array(DAYS), fg: new Float64Array(DAYS), out: new Float64Array(DAYS), inn: new Float64Array(DAYS) };
+    const d = { cash: new Float64Array(DAYS), fg: new Float64Array(DAYS), fg_l: new Float64Array(DAYS), out: new Float64Array(DAYS), inn: new Float64Array(DAYS) };
     s.mats.forEach(mt => { d[mt.key] = new Float64Array(DAYS); d[mt.key + '_way'] = new Float64Array(DAYS); });
     const ev = [], flow = new Float64Array(DAYS);
     const add = (day, amt, kind, label, ref) => { flow[day] += amt; if (kind) ev.push({ day, amt, kind, label, ref }); };
@@ -315,10 +315,11 @@
       }
       return Math.max(0, m.reserve[k] - low - m.contrib[k]);
     });
-    // Допуск 0,1% на округление литров. Линия и водоподготовка ограничивают выпуск.
-    const peakL = Math.max(...m.cap_l);
-    const fullM = m.cap_l.findIndex((v,k) => v > 0 && v === peakL && m.prod_l[k] > 0 &&
-      (m.prod_l[k] >= peakL * 0.999 || (lineCapB > 0 && m.prod_b[k] >= lineCapB * 0.999))) + 1;
+    // Готовность определяет график ввода, а не процент выполнения плана.
+    // Месяц расширения оставляем под ввод. Стартовый парк работает с начала продаж.
+    const lastBatch = s.batches.reduce((n,b) => +b.qty > 0 && bL(b) > 0 ? Math.max(n, +b.month) : n, 0);
+    const readyM = Math.max(+p.start_m, lastBatch + 1);
+    const fullM = m.cap_l.findIndex((v,j) => j+1 >= readyM && v > 0 && m.prod_l[j] > 0) + 1;
     const paidCum = Z();
     for (let k = 0; k < N; k++) {
       const i = k + 1;
@@ -340,7 +341,10 @@
     }
     ev.sort((a,b) => a.day - b.day);
     { let c = 0; for (let x = 0; x < DAYS; x++) { c += flow[x]; d.cash[x] = c; } }
-    for (let i = 1; i <= N; i++) { const k = i - 1, mm = MONTHS[k], f0 = k ? m.fg_l[k - 1] : 0; for (let x = 0; x < mm.nd; x++) d.fg[mm.d0 + x] = (f0 + (m.fg_l[k] - f0) * (x + 1) / mm.nd) * bpl; }
+    for (let i = 1; i <= N; i++) { const k = i - 1, mm = MONTHS[k], f0 = k ? m.fg_l[k - 1] : 0; for (let x = 0; x < mm.nd; x++) {
+      d.fg_l[mm.d0 + x] = f0 + (m.fg_l[k] - f0) * (x + 1) / mm.nd;
+      d.fg[mm.d0 + x] = d.fg_l[mm.d0 + x] * bpl;
+    } }
     if (MX) for (let i = 1; i <= N; i++) { const k = i - 1, mm = MONTHS[k], a0 = k ? m.fg1_l[k - 1] : 0, b0 = k ? m.fg2_l[k - 1] : 0; for (let x = 0; x < mm.nd; x++) { const z = (x + 1) / mm.nd; d.fg[mm.d0 + x] = (a0 + (m.fg1_l[k] - a0) * z) * bpl + (b0 + (m.fg2_l[k] - b0) * z) * bpl2; } }
     const arrivals = [];
     s.mats.forEach(mt => {
@@ -369,7 +373,7 @@
     years.forEach(y => { y.ebm = y.rev > 0 ? y.ebitda / y.rev : 0; });
     const revTotal = sum(m.rev_net), ebitdaTotal = sum(m.ebitda);
     const k = {
-      projectStart: cal.start, fullM, firstPayoutM: firstIdx(j => m.payout[j] > 0.005),
+      projectStart: cal.start, readyM, fullM, firstPayoutM: firstIdx(j => m.payout[j] > 0.005),
       investorM: inv > 0 ? firstIdx(j => paidCum[j] >= inv - 0.005) : 0,
       invest, peak: -Math.min(0, Math.min.apply(null, m.cum_cf)), ebitdaM, paybackM, paybackEst, minCash, minCashDay,
       irr: irrM === null ? null : Math.pow(1 + irrM, 12) - 1, irrM, avg12, years, revTotal, ebitdaTotal, profitTotal: sum(m.profit), ebm: revTotal > 0 ? ebitdaTotal / revTotal : 0,

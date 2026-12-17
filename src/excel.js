@@ -5,7 +5,7 @@
   const C = { pri: 'FF00533E', inp: 'FFFFF2CC', tot: 'FFE2EFDA', grey: 'FF6B7770', line: 'FFB7C9C0', err: 'FFF8D7DA', white: 'FFFFFFFF' };
   function build(ExcelJS, s, res, journal, summary) {
     const S = Object.assign({}, g.Sim, res.calendar), Meta = g.Meta, N = S.N, p = s.p;
-    const wb = new ExcelJS.Workbook(); wb.creator = 'АРКТИКА — бизнес-игра'; wb.calcProperties.fullCalcOnLoad = true;
+    const wb = new ExcelJS.Workbook(); wb.creator = 'АРКТИКА — финансовая модель'; wb.calcProperties.fullCalcOnLoad = true;
     const fill = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: c } });
     const put = (ws, addr, v, o) => { o = o || {}; const c = ws.getCell(addr);
       c.value = (typeof v === 'string' && v[0] === '=') ? { formula: v.slice(1) } : v;
@@ -89,7 +89,7 @@
     const C0 = 5, col = i => L(C0 + i - 1), CF = col(1), CL = col(N);
     ws.getColumn(1).width = 2; ws.getColumn(2).width = 58; ws.getColumn(3).width = 12; ws.getColumn(4).width = 16; for (let i = 1; i <= N; i++) ws.getColumn(C0 + i - 1).width = 12;
     put(ws, 'B1', 'АРКТИКА · завод воды, Иваново — сценарий «' + s.name + '»', { bold: true, size: 16, color: C.pri });
-    put(ws, 'B2', 'Выгружено из бизнес-игры. Жёлтое — ввод, белое — формулы. Списки людей, вложений, установок и плана продаж — на соседних листах. Месяц 1 = ' + S.MONTHS[0].label + ', расчёт на ' + N + ' месяцев — по ' + S.MONTHS[N - 1].label + '.', { kind: 'note' });
+    put(ws, 'B2', 'Выгружено из финансовой модели. Жёлтое — ввод, белое — формулы. Списки людей, вложений, установок и плана продаж — на соседних листах. Месяц 1 = ' + S.MONTHS[0].label + ', расчёт на ' + N + ' месяцев — по ' + S.MONTHS[N - 1].label + '.', { kind: 'note' });
     const P = {}; let r = 4;
     const param = (key, label, unit, val, fmt, hint, calc) => { put(ws, 'B' + r, label); put(ws, 'C' + r, unit, { kind: 'note', h: 'center' }); put(ws, 'D' + r, val, { fmt, kind: calc ? null : 'input' }); if (hint) put(ws, 'E' + r, hint, { kind: 'note' }); P[key] = '$D$' + r; r++; };
     Meta.groups.filter(gr => !gr.screen).forEach(gr => {
@@ -193,9 +193,14 @@
       row('fg2_l', 'Склад готовой воды в ПЭТ на конец месяца', 'л', (i, c, pc) => `=${pc ? pc + R.fg2_l : 0}+${X(c, 'prod2_l')}-${X(c, 'sold2_l')}`, 'int', null, 'LAST');
       row('fg_l', 'Склад готовой воды всего на конец месяца', 'л', (i, c) => `=${X(c, 'fg1_l')}+${X(c, 'fg2_l')}`, 'int', null, 'LAST');
       row('lost_l', 'Недопродано (план выше производства)', 'л', (i, c) => `=${X(c, 'plan_l')}-${X(c, 'sold_l')}`, 'int');
+      const skuStart = r;
       S.FMT.forEach(f => row('b' + f[0], 'Продано бутылок стекла ' + f[2], 'шт', (i, c) => `=${X(c, 'sold1_l')}*${P['sh' + f[0]]}/${f[1]}`, 'int'));
       S.FMT.forEach(f => row('q' + f[0], 'Продано бутылок ПЭТ ' + f[2], 'шт', (i, c) => `=${X(c, 'sold2_l')}*${P['psh' + f[0]]}/${f[1]}`, 'int'));
       row('bottles', 'Продано бутылок всего', 'шт', (i, c) => '=' + S.FMT.map(f => X(c, 'b' + f[0]) + '+' + X(c, 'q' + f[0])).join('+'), 'int', 'total');
+      // Для выручки по ценам тары нужны штуки. Пользователю показываем литры.
+      for (let j = skuStart; j < r; j++) ws.getRow(j).hidden = true;
+      S.FMT.forEach(f => row('litGlass' + f[0], 'Продано в стекле ' + f[2], 'л', (i,c) => `=${X(c,'b'+f[0])}*${f[1]}`, 'int'));
+      S.FMT.forEach(f => row('litPet' + f[0], 'Продано в ПЭТ ' + f[2], 'л', (i,c) => `=${X(c,'q'+f[0])}*${f[1]}`, 'int'));
       row('use_pcs', 'Расход комплектов стекла (разлито бутылок + брак)', 'шт', (i, c) => `=${X(c, 'prod1_l')}*${P.bpl}/(1-${P.waste})`, 'int');
       row('use2_pcs', 'Расход комплектов ПЭТ (разлито бутылок + брак)', 'шт', (i, c) => `=${X(c, 'prod2_l')}*${P.bpl2}/(1-${P.waste})`, 'int');
       row('use_pet', 'Расход преформ и крышек ПЭТ', 'шт', (i, c) => `=${X(c, 'use2_pcs')}`, 'int');
@@ -212,11 +217,15 @@
     row('sold_l', 'Продано воды', 'л', (i, c, pc) => `=MIN(${X(c, 'plan_l')},${pc ? pc + R.fg_l : 0}+${X(c, 'prod_l')})`, 'int');
     row('fg_l', 'Склад готовой воды на конец месяца', 'л', (i, c, pc) => `=${pc ? pc + R.fg_l : 0}+${X(c, 'prod_l')}-${X(c, 'sold_l')}`, 'int', null, 'LAST');
     row('lost_l', 'Недопродано (план выше производства)', 'л', (i, c) => `=${X(c, 'plan_l')}-${X(c, 'sold_l')}`, 'int');
+    const skuStart = r;
     row('b03', 'Продано бутылок 0,3 л', 'шт', (i, c) => `=${X(c, 'sold_l')}*${P.sh03}/0.3`, 'int');
     row('b05', 'Продано бутылок 0,5 л', 'шт', (i, c) => `=${X(c, 'sold_l')}*${P.sh05}/0.5`, 'int');
     row('b07', 'Продано бутылок 0,75 л', 'шт', (i, c) => `=${X(c, 'sold_l')}*${P.sh07}/0.75`, 'int');
     row('b10', 'Продано бутылок 1,0 л', 'шт', (i, c) => `=${X(c, 'sold_l')}*${P.sh10}/1`, 'int');
     row('bottles', 'Продано бутылок всего', 'шт', (i, c) => '=' + S.FMT.map(f => X(c, 'b' + f[0])).join('+'), 'int', 'total');
+    // Для выручки по ценам тары нужны штуки. Пользователю показываем литры.
+    for (let j = skuStart; j < r; j++) ws.getRow(j).hidden = true;
+    S.FMT.forEach(f => row('lit' + f[0], 'Продано в формате ' + f[2], 'л', (i,c) => `=${X(c,'b'+f[0])}*${f[1]}`, 'int'));
     row('use_pcs', 'Расход комплектов материалов (разлито бутылок + брак)', 'шт', (i, c) => `=${X(c, 'prod_l')}*${P.bpl}/(1-${P.waste})`, 'int');
     const pp = (t, v) => `IF(${P['bpp' + t]}=0,0,${P['sh' + t]}/${v}/${P['bpp' + t]})`;
     row('use_pet', 'Расход преформ и крышек ПЭТ (если тара — ПЭТ)', 'шт', (i, c) => `=IF(${P.glass}=1,0,${X(c, 'use_pcs')})`, 'int');
@@ -295,12 +304,12 @@
       }
       return f+')';
     }, 'money', null, 'MAX');
-    row('full', 'Завод достиг полной мощности', '', (i,c,pc) =>
-      '=IF(OR('+(pc ? X(pc,'full')+'=1' : 'FALSE')+',AND('+X(c,'prod_l')+'>0,'+X(c,'cap_l')+'=MAX('+CF+R.cap_l+':'+CL+R.cap_l+'),OR('+X(c,'prod_l')+'>=0.999*'+X(c,'cap_l')+','+X(c,'line_util')+'>=0.999))),1,0)', 'int', null, 'MAX');
+    row('full', 'Все очереди введены и розлив начат', '', (i,c,pc) =>
+      `=IF(OR(${pc ? X(pc,'full')+'=1' : 'FALSE'},AND(${X(c,'prod_l')}>0,SUMPRODUCT((${U('C')}>=${M(c)})*(${U('B')}>0)*(${U('D')}>0))=0)),1,0)`, 'int', null, 'MAX');
     R.cash = r + 2;
     row('need', 'ИНВЕСТОР ВНОСИТ В ЭТОМ МЕСЯЦЕ — ПЛАН', '₽', (i,c,pc) =>
       '=MAX(0,ROUND('+X(c,'required')+'-'+(pc ? X(pc,'cash') : 0)+',6))', 'money','total');
-    row('payout', 'Возврат инвестору после выхода на мощность', '₽', (i,c,pc) =>
+    row('payout', 'Возврат инвестору после ввода всех очередей', '₽', (i,c,pc) =>
       '=IF(AND('+P.payout_on+'=1,'+X(c,'full')+'=1,'+X(c,'need')+'=0,'+X(c,'contrib')+'=0),MAX(0,'+(pc ? X(pc,'cash') : 0)+'+'+X(c,'cf')+'-'+X(c,'keep')+'),0)');
     row('cash', 'ДЕНЬГИ НА СЧЁТЕ на конец месяца', '₽', (i, c, pc) => `=${pc ? pc + R.cash : 0}+${X(c, 'cf')}+${X(c, 'contrib')}+${X(c, 'need')}-${X(c, 'payout')}`, 'money', 'total', 'LAST');
     row('inv_cum', 'Внесено инвестором накопленно (факт + план)', '₽', (i, c) => `=SUM($${CF}${R.contrib}:${c}${R.contrib})+SUM($${CF}${R.need}:${c}${R.need})`, 'money', null, 'LAST');
@@ -318,7 +327,7 @@
       ['pb', 'Окупаемость (накопленный поток ≥ 0)', `=IFERROR(INDEX(${labels},MATCH(1,${rng('pb_flag')},0)),"за горизонтом")`, 'txt'],
       ['pb_n', 'Окупаемость, на каком месяце', `=IFERROR(MATCH(1,${rng('pb_flag')},0),"за горизонтом")`, 'int'],
       ['cum', 'Накопленный поток за ' + N + ' месяцев (на конец ' + ENDL + '), ₽', `=${CL}${R.cum_cf}`, 'money'],
-      ['payout', 'Возвращено инвестору, ₽', `=SUM(${rng('payout')})`, 'money'],
+      ['payout', 'Все выплаты инвестору, ₽', `=SUM(${rng('payout')})`, 'money'],
       ['profit', 'Прибыль после налогов за ' + N + ' месяцев, ₽', `=SUM(${rng('profit')})`, 'money'],
       ['ebitda', 'EBITDA за ' + N + ' месяцев, ₽', `=SUM(${rng('ebitda')})`, 'money'],
       ['ebm', 'Маржинальность по EBITDA за ' + N + ' месяцев', `=IF(SUM(${rng('rev_net')})>0,SUM(${rng('ebitda')})/SUM(${rng('rev_net')}),0)`, 'pct1'],
@@ -376,14 +385,14 @@
     /* ---------- по дням (значения) ---------- */
     if (res) {
       const wsD = wb.addWorksheet('По дням', { views: [{ showGridLines: false, state: 'frozen', ySplit: 3 }] });
-      put(wsD, 'A1', 'Подневная раскладка — значения из игры (не формулы)', { bold: true, size: 14, color: C.pri });
+      put(wsD, 'A1', 'Подневная раскладка — значения из модели (не формулы)', { bold: true, size: 14, color: C.pri });
       put(wsD, 'A2', 'Зарплата — 10-го и 25-го, аренда — 1-го, закупки материалов — 15-го, налоги — 28-го, взнос инвестора — 1-го; остальное равномерно по дням. Итог месяца совпадает с листом «Кейс».', { kind: 'note' });
-      const hd = ['Дата', 'Деньги на счёте, ₽', 'Готовая вода, бутылок'].concat(s.mats.map(mt => mt.name + ' на складе, ' + (mt.unit || 'шт')), s.mats.map(mt => mt.name + ' в пути, ' + (mt.unit || 'шт')), ['Событие дня']);
+      const hd = ['Дата', 'Деньги на счёте, ₽', 'Готовая вода, л'].concat(s.mats.map(mt => mt.name + ' на складе, ' + (mt.unit || 'шт')), s.mats.map(mt => mt.name + ' в пути, ' + (mt.unit || 'шт')), ['Событие дня']);
       hd.forEach((t, k) => put(wsD, L(k + 1) + 3, t, { kind: 'head', wrap: true }));
       const evd = {}; res.ev.forEach(e => { if (e.kind !== 'pay') (evd[e.day] = evd[e.day] || []).push(e.label + ': ' + Math.round(e.amt).toLocaleString('ru-RU') + ' ₽'); });
       for (let x = 0; x < S.DAYS; x++) { const dt = S.dateOf(x), rr = 4 + x;
         const c = wsD.getCell('A' + rr); c.value = new Date(Date.UTC(dt.y, dt.m, dt.dom)); c.numFmt = 'dd.mm.yyyy';
-        const vals = [res.d.cash[x], res.d.fg[x]].concat(s.mats.map(mt => res.d[mt.key][x]), s.mats.map(mt => res.d[mt.key + '_way'][x]));
+        const vals = [res.d.cash[x], res.d.fg_l[x]].concat(s.mats.map(mt => res.d[mt.key][x]), s.mats.map(mt => res.d[mt.key + '_way'][x]));
         vals.forEach((v, k) => { const cc = wsD.getCell(L(k + 2) + rr); cc.value = Math.round(v); cc.numFmt = '#,##0'; });
         if (evd[x]) wsD.getCell(L(vals.length + 2) + rr).value = evd[x].join('; '); }
       wsD.getColumn(1).width = 12; for (let k = 2; k <= hd.length - 1; k++) wsD.getColumn(k).width = 18; wsD.getColumn(hd.length).width = 90;
@@ -417,12 +426,12 @@
     return { wb, charts, R, P, K, T0, TEND, years: { rows: YS.map((y, k) => ({ y, row: YH + 2 + k })), total: YT }, checks: { r0: H0 + 1, n: ch.length }, lists: { s0, s1, sT, c0, c1, u0, u1, q0, q1, t0, t1 } };
   }
   g.DOC_XLSX = [
-    'ЧТО ЭТО', 'Файл выгружен из бизнес-игры «АРКТИКА». Расчёт в игре и формулы здесь — одни и те же правила, итоги совпадают.',
+    'ЧТО ЭТО', 'Файл выгружен из финансовой модели «АРКТИКА». Срок окупаемости отражает поток проекта. Для возврата взносов учитываются только выплаты инвестору.',
     'ЛИСТЫ', '«Кейс» — параметры (сверху) и расчёт по месяцам на 5 лет (ниже). Справа от параметров — итоги, таблица по годам и проверки.',
     '«Персонал» — список людей: оклад, с какого и по какой месяц работает. «Кейс» берёт отсюда сумму окладов за месяц.',
     '«Вложения» — список покупок и платежей: сумма, месяц, начислять ли резерв 10 % на непредвиденное.', '«Установки» — два типа установок (ТИП-А30 и ТИП-Б130): литры, цена, сколько на старте; ниже — партии докупки по типам.',
     '«Продажи» — план продаж в литрах в месяц; каждая строка задаёт новый уровень с указанного месяца.', '«Графики» — диаграммы по листу «Кейс»: окупаемость (накопленный денежный поток), деньги на счёте и взносы инвестора, выручка — расходы — EBITDA, итоги по годам.',
-    '«По дням» — подневные остатки денег и склада (значения, не формулы). «Журнал» — что и когда меняли в игре.', '«Резюме» — на что идут деньги инвестора, итоги по годам и главные показатели сценария (значения на момент выгрузки).',
+    '«По дням» — подневные остатки денег и склада (значения, не формулы). «Журнал» — что и когда меняли на сайте.', '«Резюме» — на что идут деньги инвестора, итоги по годам и главные показатели сценария (значения на момент выгрузки).',
     'ЦВЕТА', 'Жёлтое — ввод. Белое — формулы. Зелёное — итоги. Любую белую ячейку в таблице по месяцам можно перебить фактом.',
     'ГЛАВНЫЕ СТРОКИ', '«Инвестор вносит в этом месяце — план»: сколько внести, чтобы на счёте остался неснижаемый остаток. Столбец «Итого» — общая сумма.',
     '«Накопленный денежный поток (без денег инвестора)»: сколько проект заработал или потратил с первого дня. Стал ≥ 0 — проект окупился.',

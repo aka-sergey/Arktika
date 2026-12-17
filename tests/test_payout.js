@@ -36,11 +36,23 @@ for (const date of ['2028-01-01','2029-03-01','2030-12-01']) {
   assert.equal(r.calendar.MONTHS[0].y,+date.slice(0,4));
 }
 assert.equal(calendar.MONTHS[0].label,'фев 2027');
-for (const patch of [{payout_on:0},{caution:0.7},{bph:0}])
+for (const patch of [{payout_on:0},{caution:0},{bph:0}])
   assert.equal(check({...main,p:{...main.p,...patch}}).k.payout,0);
 const delayed = JSON.parse(JSON.stringify(main));
 delayed.batches[0].month=20;
-assert(check(delayed).k.firstPayoutM>=20);
+assert.equal(check(delayed).k.firstPayoutM,21);
+for (const [caution,month] of [[.999,15],[.99,15],[.90,16],[.7,17],[.5,20]]) {
+  const x=check({...main,p:{...main.p,caution}});
+  assert.equal(x.k.firstPayoutM,15);
+  assert.equal(x.k.investorM,month);
+  assert.equal(x.k.lastInvM,5);
+  if (caution===.99) near(x.m.payout[14],125687484.02);
+}
+for (const month of [60,61]) {
+  const x=check({...main,batches:[{...main.batches[0],month}]});
+  assert.equal(x.k.payout,0);
+}
+
 const future = JSON.parse(JSON.stringify(main));
 future.capex.push({name:'Проверка',month:18,day:1,amount:200000000});
 assert(check(future).m.payout[14] < m.payout[14]);

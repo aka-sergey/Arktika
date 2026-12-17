@@ -2,13 +2,13 @@
 <div class="sbar" id="sbar" hidden><div class="sbar-in" id="sbar-in" aria-label="Итоги сценария"></div></div>
 <div class="wrap">
   <header class="top">
-    <div class="brand"><h1>АРКТИКА <span>завод воды</span></h1><span>Иваново · <b id="period"></b> · 60 месяцев</span></div>
+    <div class="brand"><a class="home-link" href="index.html">← Главная</a><h1>Финансовая модель</h1><span>Иваново · <b id="period"></b> · 60 месяцев</span></div>
     <div class="bar">
       <label class="scnlab" for="projectStart"><span>Старт проекта · 1-е число</span><input id="projectStart" type="month" placeholder="ГГГГ-ММ" min="1900-01" max="2199-12" value="2027-02" style="width: 175px;max-width:100%;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px"></label>
       <label class="scnlab" for="scn"><span>Сохранённые сценарии</span><select id="scn"></select></label>
       <span class="namebox" id="savebox" hidden><input id="scnname" placeholder="Название сценария" maxlength="60"><input id="scncode" type="password" autocomplete="off" placeholder="Код команды" aria-label="Код команды" style="width:130px" hidden><button class="btn sm pri" data-act="saveok">Сохранить</button><button class="btn sm" data-act="savepub" id="b-savepub" hidden>Опубликовать на сайте</button><button class="btn sm" data-act="savecancel">Отмена</button></span>
       <button class="btn pri" data-act="save" id="b-save">Сохранить сценарий</button>
-      <button class="btn" data-act="undo" id="b-undo">Отменить ход</button>
+      <button class="btn" data-act="undo" id="b-undo">Отменить изменение</button>
       <button class="btn" data-act="xlsx" id="b-xlsx" aria-label="Скачать Excel"><span class="lg">Скачать </span>Excel</button>
       <button class="btn" data-act="pdf" id="b-pdf" aria-label="Скачать презентацию в PDF"><span class="lg">Скачать презентацию</span><span class="sm">Презентация</span></button>
       <details class="more" id="more"><summary class="btn icon" aria-label="Ещё действия" title="Ещё действия">⋯</summary><div class="menu"><button data-act="delscn" id="b-del">Удалить сценарий</button><button data-act="reset" id="b-reset">Вернуться к исходному сценарию</button></div></details>
@@ -17,21 +17,22 @@
   </header>
   <section class="card score" id="score" aria-live="polite"></section>
   <div id="repayment" class="card" style="padding:12px 18px;line-height:1.55;display:flex;flex-wrap:wrap;gap:4px 26px"></div>
-  <div class="missions" id="missions"></div>
+  
   <div class="alerts" id="alerts"></div>
-  <section class="card tl">
+  <details class="card" id="schedule"><summary>Календарь производства и платежей</summary><section class="tl">
     <div class="tl-head">
-      <h2>Лента времени</h2>
+      <h2>План по датам</h2>
       <div class="bar">
         <div class="seg" role="group" aria-label="Масштаб">
           <button data-act="zoom:m" id="z-m">Месяцы</button><button data-act="zoom:w" id="z-w">Недели</button><button data-act="zoom:d" id="z-d">Дни</button>
         </div>
-        <button class="btn sm" data-act="pan:-1" id="b-left" aria-label="Прокрутить ленту влево" hidden>◀</button><button class="btn sm" data-act="pan:1" id="b-right" aria-label="Прокрутить ленту вправо" hidden>▶</button><button class="btn sm" data-act="play" id="b-play">► Проиграть</button>
+        <button class="btn sm" data-act="pan:-1" id="b-left" aria-label="Прокрутить ленту влево" hidden>◀</button><button class="btn sm" data-act="pan:1" id="b-right" aria-label="Прокрутить ленту вправо" hidden>▶</button>
       </div>
     </div>
     <div class="legend" id="legend"></div>
     <div class="tl-body"><button type="button" class="draghint" id="draghint" data-act="ui:hint" hidden><i></i>Элементы с кружком можно перетаскивать по месяцам<span aria-hidden="true">✕</span></button><div class="tl-labels" id="tl-labels"></div><div class="tl-scroll" id="tl-scroll"><div id="tl-svg"></div><div class="tip" id="tip" hidden></div></div></div>
   </section>
+  </details>
   <section class="card tabcard" id="tabcard">
     <nav class="tabs" id="tabs" aria-label="Разделы и вкладки"></nav>
     <div class="panel" id="panel"></div>
