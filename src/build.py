@@ -42,10 +42,10 @@ def brand(b):
 points={key:[brand(b) for b in market[key] if b['b'] in pos and b.get('p')] for key in ['glass','pet']}
 scenario=next(s for s in json.loads(snapshot)['scenarios'].values() if any(t['start']==150 and t['l']==30 for t in s['utypes']) and any(b['qty']==50 and any(t['id']==b['type'] and t['l']==130 for t in s['utypes']) for b in s['batches']))
 data=json.dumps(dict(market=points,scenario=scenario),ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
-page=r('home.html').replace('<!--MACHINE-->',r('cycle.html')).replace('__DATA__',data).replace('__ENGINE__',r('engine.js')).replace('__DASHBOARD__',r('dashboard.js'))
+page=r('home.html').replace('__DATA__',data).replace('__ENGINE__',r('engine.js')).replace('__DASHBOARD__',r('dashboard.js'))
 open('../index.html','w',encoding='utf-8').write(page)
 
-# Один модуль для экспозиции и детального разбора.
+# Архивная схема остаётся только в отдельном расследовании.
 archive=r('../talaya.html')
 a='<!-- CYCLE-START -->'
 b='<!-- CYCLE-END -->'
